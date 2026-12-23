@@ -58,9 +58,9 @@
   var CHAR_ORDER = ['bear', 'cat', 'slime', 'bunny', 'kid', 'dino', 'squirrel', 'robot', 'penguin', 'chick'];
   // 스킬: 상대 캐릭터를 직접 혼내 주는 마법. cost=별, cd=다시 쓰기까지(초), r=범위(길 전체=1), dmg=피해, stun=멈춤(초)
   var SKILLS = {
-    bolt: { id: 'bolt', name: '번개', cost: 30, cd: 20, n: 3, dmg: 120, stun: .8, desc: '가장 튼튼한 적 3명에게 찌릿!' },
-    ice: { id: 'ice', name: '얼음', cost: 30, cd: 30, r: .2, dmg: 50, stun: 4, frail: 2, desc: '모인 적을 4초 동안 꽁꽁! 얼면 더 아파요' },
-    meteor: { id: 'meteor', name: '메테오', cost: 60, cd: 40, r: .08, dmg: 140, delay: .9, desc: '가장 많이 모인 곳에 쾅!' }
+    bolt: { id: 'bolt', name: '번개', cost: 30, cd: 25, n: 3, dmg: 135, stun: .8, desc: '가장 튼튼한 적 3명에게 찌릿!' },
+    ice: { id: 'ice', name: '얼음', cost: 30, cd: 35, r: .2, dmg: 75, stun: 4, frail: 2, desc: '모인 적을 4초 동안 꽁꽁! 얼면 더 아파요' },
+    meteor: { id: 'meteor', name: '메테오', cost: 60, cd: 50, r: .08, dmg: 140, delay: .9, desc: '가장 많이 모인 곳에 쾅!' }
   };
   var SKILL_ORDER = ['bolt', 'ice', 'meteor'];
   var SHOP_ORDER = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick'];
