@@ -64,7 +64,7 @@
     connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id }); }); },
     msg: function (m, br) {
       if (this.dead || !m) return; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); if (this.name) this.join(this.name, this.side); } if (br !== this.ch) return; this.last = Date.now();
-      if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
+      if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); m.at = Date.now(); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
       if (m.k === 'who' && this.name) { this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
     },
     join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s }); },

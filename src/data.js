@@ -12,50 +12,57 @@
     cat: {
       id: 'cat', name: '비눗방울 냥이', short: '냥이', emoji: '🐱', role: '원거리 사수', tag: '중 난이도 기본', tier: 2, cost: 20,
       desc: '비눗방울을 콩콩 쏘아 멀리서 공격해요.',
-      hp: 64, atk: 13, atkInt: 0.78, range: 0.175, speed: 0.030, r: 0.028, kind: 'ranged', proj: 'bubble'
+      hp: 60, atk: 10, atkInt: 0.78, range: 0.16, speed: 0.030, r: 0.028, kind: 'ranged', proj: 'bubble'
     },
     bunny: {
       id: 'bunny', name: '당근 팝 토끼', short: '토끼', emoji: '🐰', role: '범위 대포', tag: '상 난이도 기본', tier: 3, cost: 45,
       desc: '당근 대포로 팡! 여러 적을 한꺼번에 맞혀요.',
-      hp: 125, atk: 40, atkInt: 1.55, range: 0.20, speed: 0.024, r: 0.033, kind: 'ranged', proj: 'carrot', splash: 0.055
+      hp: 110, atk: 26, atkInt: 1.55, range: 0.17, speed: 0.024, r: 0.033, kind: 'ranged', proj: 'carrot', splash: 0.055
     },
     kid: {
       id: 'kid', name: '뿅망치 꼬마', short: '뿅망치', emoji: '🔨', role: '개구쟁이 스턴 돌격', tag: '3연속 정답 보너스', tier: 2, cost: 50,
       desc: '뿅망치로 톡! 맞은 적은 잠깐 멍~해져요.',
-      hp: 100, atk: 21, atkInt: 0.8, range: 0.052, speed: 0.038, r: 0.029, kind: 'melee', stun: 0.45
+      hp: 265, atk: 50, atkInt: 0.8, range: 0.052, speed: 0.038, r: 0.029, kind: 'melee', stun: 0.45
     },
     dino: {
       id: 'dino', name: '아기 공룡 뽀짝이', short: '뽀짝이', emoji: '🦖', role: '불꽃 돌격', tag: '상점 소환', tier: 2, cost: 25,
       desc: '불꽃을 뿜으며 여럿을 동시에 지져요.',
-      hp: 150, atk: 22, atkInt: 1.0, range: 0.056, speed: 0.028, r: 0.032, kind: 'melee', splash: 0.04
+      hp: 200, atk: 25, atkInt: 1.0, range: 0.056, speed: 0.028, r: 0.032, kind: 'melee', splash: 0.04
     },
     squirrel: {
       id: 'squirrel', name: '도토리 닌자 다람쥐', short: '다람쥐', emoji: '🐿️', role: '빠른 원거리', tag: '상점 소환', tier: 1, cost: 15,
       desc: '도토리를 사사삭! 아주 빠르게 쏘아요.',
-      hp: 70, atk: 12, atkInt: 0.55, range: 0.155, speed: 0.042, r: 0.026, kind: 'ranged', proj: 'acorn'
+      hp: 55, atk: 8, atkInt: 0.55, range: 0.14, speed: 0.042, r: 0.026, kind: 'ranged', proj: 'acorn'
     },
     slime: {
       id: 'slime', name: '푸딩 탱커 슬라임', short: '슬라임', emoji: '🍮', role: '튼튼한 방패 탱커', tag: '상점 소환', tier: 2, cost: 30,
       desc: '앞에 서서 공격을 척척 막아 내는 방패예요.',
-      hp: 270, atk: 10, atkInt: 1.2, range: 0.052, speed: 0.022, r: 0.034, kind: 'melee', armor: 0.35
+      hp: 420, atk: 12, atkInt: 1.2, range: 0.052, speed: 0.022, r: 0.034, kind: 'melee', armor: 0.35
     },
     robot: {
       id: 'robot', name: '우유통 미니 로봇', short: '로봇', emoji: '🤖', role: '하트 방패 탱커', tag: '상점 소환', tier: 2, cost: 35,
       desc: '우유를 나눠 주며 주변 아군을 회복시켜요.',
-      hp: 210, atk: 10, atkInt: 1.15, range: 0.052, speed: 0.022, r: 0.031, kind: 'melee', heal: true
+      hp: 410, atk: 19, atkInt: 1.15, range: 0.052, speed: 0.022, r: 0.031, kind: 'melee', heal: 11
     },
     penguin: {
       id: 'penguin', name: '눈덩이 펭귄', short: '펭귄', emoji: '🐧', role: '둔화 원거리', tag: '상점 소환', tier: 2, cost: 40,
       desc: '눈덩이를 굴려 맞힌 적을 느릿느릿하게 만들어요.',
-      hp: 88, atk: 15, atkInt: 0.9, range: 0.165, speed: 0.027, r: 0.028, kind: 'ranged', proj: 'snow', slow: 0.5
+      hp: 115, atk: 16, atkInt: 0.9, range: 0.155, speed: 0.027, r: 0.028, kind: 'ranged', proj: 'snow', slow: 0.5
     },
     chick: {
       id: 'chick', name: '황금 망토 병아리', short: '황금병아리', emoji: '👑', role: '5연속 정답 보너스 정예', tag: '5연속 정답 보너스', tier: 3, cost: 80,
       desc: '황금 망토를 펄럭이며 가뿐하게 달려요!',
-      hp: 195, atk: 35, atkInt: 0.72, range: 0.055, speed: 0.044, r: 0.032, kind: 'melee', elite: true
+      hp: 335, atk: 55, atkInt: 0.72, range: 0.055, speed: 0.044, r: 0.032, kind: 'melee', elite: true
     }
   };
   var CHAR_ORDER = ['bear', 'cat', 'slime', 'bunny', 'kid', 'dino', 'squirrel', 'robot', 'penguin', 'chick'];
+  // 스킬: 상대 캐릭터를 직접 혼내 주는 마법. cost=별, cd=다시 쓰기까지(초), r=범위(길 전체=1), dmg=피해, stun=멈춤(초)
+  var SKILLS = {
+    bolt: { id: 'bolt', name: '번개', cost: 30, cd: 20, n: 3, dmg: 120, stun: .8, desc: '가장 튼튼한 적 3명에게 찌릿!' },
+    ice: { id: 'ice', name: '얼음', cost: 30, cd: 30, r: .2, dmg: 50, stun: 4, frail: 2, desc: '모인 적을 4초 동안 꽁꽁! 얼면 더 아파요' },
+    meteor: { id: 'meteor', name: '메테오', cost: 60, cd: 40, r: .08, dmg: 140, delay: .9, desc: '가장 많이 모인 곳에 쾅!' }
+  };
+  var SKILL_ORDER = ['bolt', 'ice', 'meteor'];
   var SHOP_ORDER = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick'];
 
   // v3.0 냥코식 '별 모아 출격' — 난이도별 별(⭐) 보상 & 연속 정답 배율
@@ -207,5 +214,5 @@
   var MAP_MAP = {}; MAPS.forEach(function (m) { MAP_MAP[m.id] = m; });
   function mapInfo(id) { return MAP_MAP[id] || MAP_MAP.adventure; }
 
-  global.MWData = { CHARS: CHARS, BOSS: BOSS, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
+  global.MWData = { CHARS: CHARS, BOSS: BOSS, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, SKILLS: SKILLS, SKILL_ORDER: SKILL_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
 })(typeof window !== 'undefined' ? window : globalThis);

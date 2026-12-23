@@ -10,7 +10,7 @@
 
 | 하고 싶은 일 | 파일 |
 |---|---|
-| 캐릭터 능력치·별값 | `src/data.js` |
+| 캐릭터 능력치·별값, 스킬(번개·얼음·메테오) | `src/data.js` |
 | 문제 | `src/quiz.js` (모든 문제는 `src/check.js`가 다시 풀어 보고 맞을 때만 나갑니다) |
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
 | 3D 화면·미니맵 / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
@@ -19,8 +19,9 @@
 
 ## 검사
     node tests/quiz.test.cjs 200     # 문제 정답 검산
-    node tests/stars.test.cjs        # 별 계산과 능력치
-    node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · all)
+    node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
+    node tests/units.test.cjs        # 캐릭터 10명이 별값만큼 공평한지
+    node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · team · all)
 
 ## 알아 둘 점
 학생 연결은 공개 MQTT 중계 서버를 씁니다. 실명 대신 번호나 별명을 쓰세요.
