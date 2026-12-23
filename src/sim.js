@@ -1,0 +1,74 @@
+/* 수학전쟁 — 전투 규칙. 위·중앙·아래 세 길에서 탑을 무너뜨리며 상대 성으로! (화면과 분리되어 방장 기기에서만 돌아요) */
+(function (MW) {
+  'use strict';
+  var D = MW.D = (typeof MWData !== 'undefined' ? MWData : window.MWData), U = MW.UNITS = {}, TY = D.CHAR_ORDER.concat(['boss']);
+  /* 능력치는 캐릭터 표(v3.0.1) 값을 그대로 쓴다. 이동속도·사거리 = 길 전체 길이에 대한 비율 */
+  TY.forEach(function (k) { var c = D.CHARS[k] || D.BOSS[k]; U[k] = { id: k, name: c.name, short: c.short, cost: c.cost, role: c.role, desc: c.desc, hp: c.hp, atk: c.atk, cd: c.atkInt, sp: c.speed, rg: c.range, far: c.kind === 'ranged', proj: c.proj || '', splash: c.splash || 0, stun: c.stun || 0, slow: c.slow || 0, armor: c.armor || 0, heal: !!c.heal, knock: c.knock || 0, boss: !!c.boss }; });
+  MW.TY = TY; MW.LANE = ['위', '중앙', '아래'];
+  /* 한 길에 우리 편이 가득 차면 새로 온 친구는 같은 편과 힘을 합쳐 더 커진다 */
+  var CAP = MW.CAP = 12, TT = MW.TT = [[.15, .35], [.85, .65]], SPAWN = [.03, .97], REACH = .012;
+
+  function Sim(o) {
+    o = o || {}; this.max = o.castle ? [o.castle[0], o.castle[1]] : [1200, 1200]; this.hp = this.max.slice(); this.tm = o.tower ? [o.tower[0], o.tower[1]] : [600, 600];
+    this.tw = [0, 1].map(function (s) { return [0, 1, 2].map(function () { return [this.tm[s], this.tm[s]]; }, this); }, this);   /* tw[편][길][0=안쪽,1=바깥] */
+    this.guard = o.guard || 1; this.u = []; this.id = o.id || 1; this.t = 0; this.lv = [1, 1]; this.ul = [0, 0]; this.dmg = {}; this.tc = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.cc = [0, 0]; this.sh = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.ev = [];
+  }
+  Sim.prototype = {
+    laneN: function (s, l) { var n = 0; for (var i = 0; i < this.u.length; i++) if (this.u[i].s === s && this.u[i].l === l) n++; return n; },
+    add: function (side, type, lane, owner, name, bonus) {
+      var d = U[type], m = (1 + (this.lv[side] - 1) * .07) * (1 + (bonus || 0) * .1), hp = d.hp * m, atk = d.atk * m, us = this.u, i, b = null; lane = lane === 0 || lane === 1 || lane === 2 ? lane : 1;
+      if (this.laneN(side, lane) >= CAP && !d.boss) {
+        for (i = 0; i < us.length; i++) { var x = us[i]; if (x.s !== side || x.l !== lane || x.d.boss) continue; if (!b || (x.t === type) > (b.t === type) || ((x.t === type) === (b.t === type) && x.k < b.k)) b = x; }
+        if (b) { b.hp += hp; b.mx += hp; b.atk += atk * (d.cd ? b.d.cd / d.cd : 1); b.k += d.cost / Math.max(10, b.d.cost); if (name && !b.n) b.n = name; return b; }
+      }
+      var u = { i: this.id++, t: type, s: side, l: lane, x: SPAWN[side], y: (Math.random() - .5) * 2, hp: hp, mx: hp, atk: atk, cd: .25, stun: 0, slow: 0, a: 0, m: 0, g: 0, gk: 0, o: owner || '', n: name || '', d: d, k: 1, ht: 0 }; us.push(u); return u;
+    },
+    /* 이 길에서 다음에 부숴야 할 상대 건물: 1=바깥 탑, 0=안쪽 탑, -1=성 */
+    next: function (foe, l) { var t = this.tw[foe][l]; return t[1] > 0 ? 1 : t[0] > 0 ? 0 : -1; },
+    hurt: function (a, b, v) {
+      if (b.hp <= 0) return; v *= 1 - b.d.armor; b.hp -= v; if (!a) return;
+      if (a.d.stun && !b.d.boss) b.stun = Math.max(b.stun, a.d.stun); if (a.d.slow) b.slow = 1.8; if (a.d.knock) { b.x = Math.max(.02, Math.min(.98, b.x + (a.s ? -1 : 1) * a.d.knock * .6)); b.stun = Math.max(b.stun, .35); }
+      if (a.o) this.dmg[a.o] = (this.dmg[a.o] || 0) + v;
+    },
+    build: function (a, foe, l, k, v) {
+      if (k < 0) this.hp[foe] = Math.max(0, this.hp[foe] - (v *= this.open(foe) >= 2 ? 1 : 0)); else { var t = this.tw[foe][l]; t[k] = Math.max(0, t[k] - v); if (t[k] === 0) this.ev.push(['tower', foe, l, k, a ? a.n : '']); }
+      if (a && a.o) this.dmg[a.o] = (this.dmg[a.o] || 0) + v;
+    },
+    /* 성 보호막: 탑이 다 무너진 길이 두 개는 되어야 성이 제대로 아프다. 한 길만 밀지 말고 작전을 짜게! */
+    open: function (s) { return this.tw[s].filter(function (t) { return t[0] + t[1] <= 0; }).length; },
+    repair: function (s, l, v) { var t = this.tw[s][l], k = t[1] > 0 ? 1 : t[0] > 0 ? 0 : -1; if (k >= 0) { if (k === 1 && t[1] >= this.tm[s] && t[0] > 0 && t[0] < this.tm[s]) k = 0; if (t[k] < this.tm[s]) { t[k] = Math.min(this.tm[s], t[k] + v); return k + 1; } } if (this.hp[s] >= this.max[s]) return 0; this.hp[s] = Math.min(this.max[s], this.hp[s] + v); return 3; },
+    ult: function (s) { var foe = 1 - s, self = this; this.u.forEach(function (x) { if (x.s === foe) { x.hp -= x.d.boss ? x.mx * .25 : x.mx * .6; x.stun = Math.max(x.stun, 2); } }); [0, 1, 2].forEach(function (l) { var k = self.next(foe, l); if (k >= 0) self.build(null, foe, l, k, self.tm[foe] * .1); }); this.ul = [this.ul[0] + 1, s]; },
+    /* 성 40점 + 탑 6개 × 10점 */
+    score: function (s) { var v = this.hp[s] / this.max[s] * 40, m = this.tm[s]; this.tw[s].forEach(function (t) { v += (t[0] + t[1]) / m * 10; }); return v; },
+    step: function (dt) {
+      this.t += dt; var us = this.u, n = us.length, i, j, a, b, s, l, k, self = this;
+      this.odd = !this.odd;   /* 누가 먼저 움직이는지 번갈아: 어느 편도 유리하지 않게 */
+      for (var z = 0; z < n; z++) {
+        i = this.odd ? z : n - 1 - z; a = us[i]; if (a.hp <= 0) continue; var d = a.d, dir = a.s ? -1 : 1; a.cd -= dt; if (a.slow > 0) a.slow -= dt;
+        if (d.heal) { a.ht -= dt; if (a.ht <= 0) { a.ht = 1; for (j = 0; j < n; j++) { b = us[j]; if (b !== a && b.s === a.s && b.l === a.l && b.hp > 0 && Math.abs(b.x - a.x) < .09) b.hp = Math.min(b.mx, b.hp + 6 * a.atk / d.atk); } } }
+        if (a.stun > 0) { a.stun -= dt; a.m = 3; continue; }
+        var best = null, bd = 9; for (j = 0; j < n; j++) { b = us[j]; if (b.s === a.s || b.l !== a.l || b.hp <= 0) continue; var q = Math.abs(b.x - a.x); if (q < bd) { bd = q; best = b; } }
+        var foe = 1 - a.s, nx = this.next(foe, a.l), bx = nx < 0 ? (a.s ? .03 : .97) : TT[foe][nx], cd2 = (bx - a.x) * dir;
+        var slowK = a.slow > 0 ? .5 : 1;
+        if (best && bd <= d.rg) {
+          a.m = 1; a.g = best.i; a.gk = 0;
+          if (a.cd <= 0) { a.cd = d.cd / (a.slow > 0 ? .75 : 1); a.a = (a.a + 1) % 100; if (d.splash) { for (j = 0; j < n; j++) { b = us[j]; if (b.s !== a.s && b.l === a.l && b.hp > 0 && Math.abs(b.x - best.x) <= d.splash) this.hurt(a, b, a.atk); } } else this.hurt(a, best, a.atk); }
+        } else if (cd2 <= Math.max(REACH, d.far ? d.rg - .01 : REACH) && cd2 > -.06) {
+          a.m = 1; a.g = -1 - (nx < 0 ? 6 : a.l * 2 + nx); if (a.cd <= 0) { a.cd = d.cd / (a.slow > 0 ? .75 : 1); a.a = (a.a + 1) % 100; this.build(a, foe, a.l, nx, a.atk); }
+        } else { a.m = 0; a.g = 0; var back = best && (best.x - a.x) * dir < 0 && bd < .1; a.x += (back ? -dir : dir) * d.sp * slowK * dt; a.x = Math.max(.02, Math.min(.98, a.x)); }
+      }
+      /* 탑과 성의 방어 */
+      for (s = 0; s < 2; s++) {
+        for (l = 0; l < 3; l++) for (k = 0; k < 2; k++) { if (this.tw[s][l][k] <= 0) continue; if ((this.tc[s][l][k] -= dt) > 0) continue; var c = this.near(s, l, TT[s][k], .13); if (c) { this.tc[s][l][k] = 1.1; this.sh[s][l][k] = (this.sh[s][l][k] + 1) % 100; this.hurt(null, c, 15 * this.guard); } }
+        if ((this.cc[s] -= dt) <= 0) { var any = 0; for (l = 0; l < 3; l++) { c = this.near(s, l, s ? .97 : .03, .15); if (c) { any = 1; this.hurt(null, c, 18 * this.guard); } } if (any) this.cc[s] = 1; }
+      }
+      if (n) this.u = us.filter(function (x) { return x.hp > 0; });
+    },
+    near: function (s, l, x, r) { var c = null, bd = r; for (var i = 0; i < this.u.length; i++) { var b = this.u[i]; if (b.s === s || b.l !== l || b.hp <= 0) continue; var q = Math.abs(b.x - x); if (q < bd) { bd = q; c = b; } } return c; },
+    /* 화면·통신용으로 줄인 상태 */
+    pack: function () { return this.u.map(function (a) { return [a.i, TY.indexOf(a.t), a.s * 3 + a.l, Math.round(a.x * 1000), Math.round(a.y * 50), Math.max(1, Math.round(a.hp / a.mx * 100)), a.a, a.m, a.g, a.n, Math.round(a.k * 10), a.slow > 0 ? 1 : 0]; }); },
+    walls: function () { var m = this.tm; return this.tw.map(function (t, s) { return t.map(function (p) { return [Math.ceil(p[0] / m[s] * 100), Math.ceil(p[1] / m[s] * 100)]; }); }); }
+  };
+  MW.Sim = Sim;
+  MW.unpackU = function (l) { return (Array.isArray(l) ? l : []).slice(0, 90).map(function (a) { return { i: +a[0], t: TY[a[1]] || 'bear', s: a[2] >= 3 ? 1 : 0, l: (a[2] | 0) % 3, x: a[3] / 1000, y: a[4] / 50, h: a[5] / 100, a: +a[6], m: +a[7], g: +a[8], n: String(a[9] || '').slice(0, 8), k: Math.max(1, a[10] / 10 || 1), sl: +a[11] }; }); };
+})(typeof window !== 'undefined' ? (window.MW = window.MW || {}) : (globalThis.MW = globalThis.MW || {}));

@@ -1,0 +1,76 @@
+/* 수학전쟁 3D — 실시간 연결. 가입·서버 설정 없이 공개 중계(MQTT over WSS) 여러 곳에 동시에 붙고, 되는 곳을 골라 써요. */
+(function (MW) {
+  'use strict';
+  MW.BROKERS = window.__MW_BROKERS || ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+  var enc = new TextEncoder(), dec = new TextDecoder();
+  function str(s) { var b = enc.encode(s); return [b.length >> 8, b.length & 255].concat(Array.from(b)); }
+  function pack(type, head, body) { var n = head.length + (body ? body.length : 0), l = [], x = n; do { var d = x % 128; x = Math.floor(x / 128); if (x) d |= 128; l.push(d); } while (x); var u = new Uint8Array(1 + l.length + n); u[0] = type; u.set(l, 1); u.set(head, 1 + l.length); if (body) u.set(body, 1 + l.length + head.length); return u; }
+
+  // 아주 작은 MQTT 3.1.1 클라이언트 (QoS 0)
+  function Mqtt(url, subs, onMsg, onUp) { this.url = url; this.subs = subs; this.onMsg = onMsg; this.onUp = onUp; this.up = false; this.dead = false; this.back = 1500; this.open(); }
+  Mqtt.prototype = {
+    open: function () {
+      if (this.dead) return; var self = this, ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this.failed = true; return; } this.ws = ws; ws.binaryType = 'arraybuffer'; var buf = new Uint8Array(0);
+      var kill = setTimeout(function () { if (!self.up) try { ws.close(); } catch (e) {} }, 9000);
+      ws.onopen = function () { ws.send(pack(0x10, str('MQTT').concat([4, 2, 0, 50], str('mw3' + Math.random().toString(36).slice(2, 14))))); };
+      ws.onmessage = function (e) {
+        var a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b;
+        while (buf.length > 1) { var n = 0, m = 1, i = 1, c; do { if (i >= buf.length) return; c = buf[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); if (buf.length < i + n) return; self.packet(buf[0], buf.subarray(i, i + n)); buf = buf.slice(i + n); }
+      };
+      ws.onclose = ws.onerror = function () { clearTimeout(kill); clearInterval(self.ping); var was = self.up; self.up = false; if (was) self.onUp(self); if (ws !== self.ws || self.dead) return; self.ws = null; self.back = Math.min(20000, self.back * 1.7); setTimeout(function () { self.open(); }, self.back); };
+    },
+    packet: function (h, d) {
+      var t = h >> 4, self = this; if (t === 2) { if (d[1] !== 0) { this.ws.close(); return; } this.subs.forEach(function (s, i) { self.ws.send(pack(0x82, [0, i + 1].concat(str(s), [0]))); }); this.n = this.subs.length; this.ping = setInterval(function () { try { self.ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 25000); }
+      else if (t === 9) { if (--this.n <= 0) { this.up = true; this.back = 1500; this.onUp(this); } }
+      else if (t === 3) { var l = d[0] << 8 | d[1], tp = dec.decode(d.subarray(2, 2 + l)), j; try { j = JSON.parse(dec.decode(d.subarray(2 + l))); } catch (e) { return; } this.onMsg(j, this, tp); }
+    },
+    pub: function (topic, obj) { if (!this.up) return; try { if (this.ws.bufferedAmount > 200000) return; this.ws.send(pack(0x30, str(topic), enc.encode(JSON.stringify(obj)))); } catch (e) {} },
+    close: function () { this.dead = true; this.up = false; clearInterval(this.ping); try { this.ws && this.ws.close(); } catch (e) {} }
+  };
+  // 같은 브라우저 안 탭끼리는 인터넷 없이도 연결
+  function Local(name, subs, onMsg, onUp) { var self = this; this.url = 'local'; try { this.bc = new BroadcastChannel('mw3d'); } catch (e) { return; } this.up = true; this.bc.onmessage = function (e) { if (subs.indexOf(e.data[0]) >= 0) onMsg(JSON.parse(e.data[1]), self, e.data[0]); }; setTimeout(function () { onUp(self); }, 0); }
+  Local.prototype = { pub: function (t, o) { if (this.bc) this.bc.postMessage([t, JSON.stringify(o)]); }, close: function () { this.up = false; if (this.bc) this.bc.close(); this.bc = null; } };
+
+  function base(code) { var h = 2166136261, s = 'mathwar3d:' + code; for (var r = 0; r < 3; r++) for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i) + r; h = Math.imul(h, 16777619); } return 'mw3d/' + (h >>> 0).toString(36) + code.slice(-2); }
+  function all(subs, onMsg, onUp) { var l = MW.BROKERS.map(function (u) { return new Mqtt(u, subs, onMsg, onUp); }); l.push(new Local('', subs, onMsg, onUp)); return l; }
+
+  // ───── 방장 쪽 ─────
+  MW.HostNet = function (host, onStat) {
+    var b = base(host.code), self = this; this.host = host; this.b = b; this.t = 0; this.it = 0;
+    this.L = all([b + '/c'], function (m, br) { self.msg(m, br); }, function () { onStat && onStat(self.ups()); });
+  };
+  MW.HostNet.prototype = {
+    ups: function () { return this.L.filter(function (l) { return l.up && l.url !== 'local'; }).length; },
+    msg: function (m, br) {
+      var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
+      if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); return; }
+      if (m.k === 'j') { p = h.join(id, m.n, m.s); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
+      p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now();
+      if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
+      br.pub(b + '/p/' + id, h.me(p));
+    },
+    tick: function (dt) { this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0; if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
+    send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
+    close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
+  };
+
+  // ───── 학생·두 번째 화면 쪽 ─────
+  MW.pid = function (code) { var k = 'mw3-pid-' + code, v; try { v = sessionStorage.getItem(k) || localStorage.getItem(k); } catch (e) {} if (!v) { v = ''; while (v.length < 12) v += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]; try { sessionStorage.setItem(k, v); localStorage.setItem(k, v); } catch (e) {} } return v; };
+  MW.ClientNet = function (code, cb) {
+    this.code = code; this.b = base(code); this.cb = cb; this.id = MW.pid(code); this.pend = []; this.seq = 0; this.me = null; this.name = null; this.last = 0; this.dead = false; this.connect(); var self = this;
+    this.iv = setInterval(function () { self.beat(); }, 600);
+  };
+  MW.ClientNet.prototype = {
+    connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id }); }); },
+    msg: function (m, br) {
+      if (this.dead || !m) return; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); if (this.name) this.join(this.name, this.side); } if (br !== this.ch) return; this.last = Date.now();
+      if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
+      if (m.k === 'who' && this.name) { this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
+    },
+    join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s }); },
+    ev: function (a) { this.pend.push([++this.seq].concat(a)); this.flush(); },
+    flush: function () { if (this.ch && this.pend.length) this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: this.pend.slice(0, 20) }); },
+    beat: function () { var now = Date.now(); this.n = (this.n || 0) + 1; if (this.ch) { if (now - this.last > 9000) { this.cb({ k: 'lost' }); this.connect(); return; } if (this.pend.length) this.flush(); else if (this.n % 7 === 0) this.ch.pub(this.b + '/c', { k: this.name ? 'b' : 'w', p: this.id }); } else { var b = this.b, id = this.id; if (this.n % 3 === 1) this.L.forEach(function (l) { l.up && l.pub(b + '/c', { k: 'w', p: id }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } } },
+    close: function () { this.dead = true; clearInterval(this.iv); this.L.forEach(function (l) { l.close(); }); }
+  };
+})(window.MW);
