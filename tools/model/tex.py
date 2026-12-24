@@ -45,6 +45,8 @@ def weights(n,r,v):
     if n=='kid': put(AA,np.maximum(st(.40,.56,-x)*(y<.95),wp*(x<0))); put(AB,st(.40,.56,x)*(y<1.0)*(y>.35))
     if n=='chick': put(AA,st(.44,.62,-x)*(y<1.0)*(y>.3)); put(AB,st(.44,.62,x)*(y<1.0)*(y>.3))
     hd=st(.97,1.13,y)*(1-wp); 
+    hand={'bear':(x>.5)*(y<.85),'slime':(x>.6)*(y<.85),'robot':(x<-.5)*(y<.98),'kid':np.maximum(wp*(x<0),((x<-.72)*(y>.85)*(y<1.6))|((x<-.5)*(y>.9)*(y<1.3)))}.get(n)   # 공격할 때 큰 무기로 바뀌는 손 무기
+    if hand is not None: m=hand>0; b0=np.where(m,TAIL,b0); w=np.where(m,1,w); hd=np.where(m,0,hd)
     if n=='squirrel': put(TAIL,st(.72,.95,x)); hd=hd*(1-st(.8,.95,x))
     put(HEAD,hd); return dict(b0=b0,b1=b1,w=w)
 def bake(n):

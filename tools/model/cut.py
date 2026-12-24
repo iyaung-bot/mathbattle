@@ -7,7 +7,7 @@ URL={'bi.onnx':'https://github.com/danielgatis/rembg/releases/download/v0.0.0/Bi
 for f,u in URL.items():
     if not os.path.exists(f): urllib.request.urlretrieve(u,f)
 N=dict(bear='곰돌이',squirrel='다람쥐',cat='냥이',dino='뽀짝이',slime='슬라임',robot='로봇',penguin='펭귄',bunny='토끼',kid='뿅망치',chick='황금병아리'); V=dict(f='앞',l='왼쪽',r='오른쪽',b='뒤')
-W='곰돌이_무기1 뿅망치_무기1 슬라임_무기2 황금병아리_무기2 로봇_무기1 뽀짝이_무기3 다람쥐_무기3 다람쥐_무기1'.split()
+W='곰돌이_무기1 뿅망치_무기1 슬라임_무기2 황금병아리_무기2 로봇_무기1 뽀짝이_무기3 다람쥐_무기3 다람쥐_무기1 뽀짝이_무기1'.split()
 bi=ort.InferenceSession('bi.onnx'); dp=ort.InferenceSession('dav2b.onnx')
 def run(s,im,n):
     x=cv2.resize(im,(n,n),interpolation=cv2.INTER_AREA).astype(np.float32)/255; x=((x-[.485,.456,.406])/[.229,.224,.225]).astype(np.float32)[None].transpose(0,3,1,2); return np.squeeze(s.run(None,{s.get_inputs()[0].name:x})[-1])

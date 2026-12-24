@@ -158,6 +158,7 @@ var MWGL = (function () {
   /* ── 움직임 ─────────────────────────────────────────────── */
   var NECK = [0, 1.02, 0], TAILP = [0, .5, -.3], tmp = new Float32Array(12);
   var SZ = { bear: .979, squirrel: .941, cat: .941, dino: .968, slime: .853, robot: .899, penguin: 1.014, bunny: 1.012, kid: 1.037, chick: .961 };   /* 캐릭터별 크기 맞춤 */
+  var HAND = { bear: [3, .6, .6, .1], slime: [3, .62, .55, 0], robot: [2, -.55, .6, 0], kid: [2, -.55, .7, .1] };   /* [팔, 손 위치] */
   var FLIP = { kid: 1, bunny: 1, robot: 1 };   /* 무기가 잘 보이도록 반대쪽을 보여 주는 캐릭터 */
   var TWO = { cat: 1, penguin: 1, dino: 1, kid: 1, bunny: 1 };   /* 두 손이 함께 움직이는 캐릭터 */
   /* st: {t(초), walk(0~1), atk(0~1 진행, -1=없음), happy, hit} → 뼈 7개 행렬 */
@@ -180,6 +181,8 @@ var MWGL = (function () {
     var B = pivot([0, .35, 0], br[0], br[1], br[2], bt[0], bt[1] + breath, bt[2]); out.set(B, 0);
     function sub(i, p, r) { mul(B, pivot(p, r[0], r[1], r[2]), out, i * 12); }
     sub(1, NECK, hd); sub(2, [-.36, .88, 0], la); sub(3, [.36, .88, 0], lb); sub(6, TAILP, tl);
+    /* 손에 든 무기: 팔을 따라가다가, 공격할 때 크게 그린 무기로 바뀌는 동안 숨는다 */
+    var H = HAND[name]; if (H) { var z = a >= 0 ? Math.min(1, Math.max(.0002, .1 - a, a - .9) * 12) : 1, o = H[0] * 12; for (var r = 0; r < 12; r += 4) { var q0 = out[o + r], q1 = out[o + r + 1], q2 = out[o + r + 2]; out[72 + r] = q0 * z; out[73 + r] = q1 * z; out[74 + r] = q2 * z; out[75 + r] = out[o + r + 3] + (1 - z) * (q0 * H[1] + q1 * H[2] + q2 * H[3]); } }
     out.set(pivot([-.2, .4, 0], lg[0], 0, 0, 0, Math.max(0, -Math.cos(ph)) * .08 * w + bt[1] * h, 0), 48); out.set(pivot([.2, .4, 0], lh[0], 0, 0, 0, Math.max(0, Math.cos(ph)) * .08 * w + bt[1] * h, 0), 60);
     return out;
   }
