@@ -6,7 +6,7 @@ H=os.path.dirname(os.path.abspath(__file__)); os.makedirs(H+'/.work/v',exist_ok=
 URL={'bi.onnx':'https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx','dav2b.onnx':'https://github.com/fabio-sim/Depth-Anything-ONNX/releases/download/v2.0.0/depth_anything_v2_vitb.onnx'}
 for f,u in URL.items():
     if not os.path.exists(f): urllib.request.urlretrieve(u,f)
-N=dict(bear='곰돌이',squirrel='다람쥐',cat='냥이',dino='뽀짝이',slime='슬라임',robot='로봇',penguin='펭귄',bunny='토끼',kid='뿅망치',chick='황금병아리'); V=dict(f='앞',l='왼쪽',r='오른쪽',b='뒤')
+N=dict(bear='곰돌이',squirrel='다람쥐',cat='냥이',dino='뽀짝이',slime='슬라임',robot='로봇',penguin='펭귄',bunny='토끼',kid='뿅망치',chick='황금병아리',fairy='별요정'); V=dict(f='앞',l='왼쪽',r='오른쪽',b='뒤')
 W='곰돌이_무기1 뿅망치_무기1 슬라임_무기2 황금병아리_무기2 로봇_무기1 뽀짝이_무기3 다람쥐_무기3 다람쥐_무기1 뽀짝이_무기1'.split()
 bi=ort.InferenceSession('bi.onnx'); dp=ort.InferenceSession('dav2b.onnx')
 def run(s,im,n):

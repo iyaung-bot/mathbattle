@@ -6,14 +6,16 @@ from skimage.measure import marching_cubes
 from base import *
 # neck: 앞 그림에서 목(턱 아래)의 높이 비율(발=0, 꼭대기=1) / side: 옆모습으로 쓸 그림 / deep: 앞뒤 두께 배율
 AB=np.abs; H=.0125; ST=.02
-MAN={'squirrel':dict(f=(331,.83),l=(246,.68),r=(501,.72),b=(320,.8)),'bunny':dict(f=(434,.58),l=(354,.6),r=(382,.6),b=(337,.58))}
+MAN={'fairy':dict(f=(404,.73),l=(396,.67),r=(417,.69),b=(422,.78)),'squirrel':dict(f=(331,.83),l=(246,.68),r=(501,.72),b=(320,.8)),'bunny':dict(f=(434,.58),l=(354,.6),r=(382,.6),b=(337,.58))}
 P={'bear':dict(neck=.425,side='r',top=2.08,flat=[(lambda x,y:(AB(x)>.6)&(y<.85),.5,.1)],thin=lambda x,y:(AB(x)>.6)&(y<.85),tw=.36),
  'squirrel':dict(neck=.40,side='l',top=2.2,body=.42,far=-.55,zb=-.68,zf=.62,thin=lambda x,y:x>.66+.2*(y>1.1),tw=.4),
  'cat':dict(neck=.40,side='l',top=2.22,leg=.7,det=.6,zf=.66,zb=-.68),'dino':dict(neck=.42,side='l',top=2.3,far=-.45,zf=.66,zb=-.68,thin=lambda x,y:(x>.5)&(y<.9)),
  'slime':dict(neck=.355,side='l',top=2.62,ex=3.2,kw=1.03,rev=2.66,far=-.3,flat=[(lambda x,y:(x<-.56)&(y<1.0),.45,.12),(lambda x,y:(x>.6)&(y<.8),.8,.3)],thin=lambda x,y:(y<1.0)&(AB(x)>.56),tw=.3),
  'robot':dict(neck=.35,side='l',top=2.3,ex=2.2,leg=.6,rev=2.12,flat=[(lambda x,y:(AB(x)>.5)&(y<.98),.6,.05)],thin=lambda x,y:(AB(x)>.5)&(y<.98),tw=.26),'penguin':dict(neck=.47,side='r',top=2.17,ex=2.2),
  'bunny':dict(neck=.35,side='l',top=1.98,ez=-.02,zf=.52,zb=-.55,body=.4,far=-.8,wp=lambda r,g,b,x,y:(((r-b>75)&(r>g+35)&(y>.7)&((x<-.46)|(x>.38)&(y>.75)))|((x<-.52)&(y>.98)&(y<1.75))|((x>.5)&(y>.5)&(y<1.4))),ax=lambda x,y:-.28-.5*x+.0*y,wr=.27),
- 'kid':dict(neck=.45,side='l',top=2.2,ex=2.6,body=.36,zf=.56,zb=-.58,thin=lambda x,y:(AB(x)>.42)&(y<1.0),tw=.3,wp=lambda r,g,b,x,y:(x<-.42)&(y>.3)&(y<1.8)&(((r>140)&(g<115)&(b<100)&(y>1.0))|((r>190)&(b<105)&(y>1.0))|(b>r+25)),ax=lambda x,y:.42+0*x,wr=.2),'chick':dict(neck=.40,side='l',top=2.24,ez=-.05)}
+ 'kid':dict(neck=.45,side='l',top=2.2,ex=2.6,body=.36,zf=.56,zb=-.58,thin=lambda x,y:(AB(x)>.42)&(y<1.0),tw=.3,wp=lambda r,g,b,x,y:(x<-.42)&(y>.3)&(y<1.8)&(((r>140)&(g<115)&(b<100)&(y>1.0))|((r>190)&(b<105)&(y>1.0))|(b>r+25)),ax=lambda x,y:.42+0*x,wr=.2),
+ 'fairy':dict(neck=.348,side='l',top=2.9,ex=2.0,zf=.62,zb=-.66,body=.40,far=-.42,kw=1.0,foot=.36,leg=.62,thin=lambda x,y:(AB(x)>.5+np.maximum(0,y-1.2)*.9)&(y<1.48),tw=.15,wp=lambda r,g,b,x,y:((x<-.6)&(y>1.04)&(y<1.82)&~((r-b>42)&(g-b>30)&(x>-.9)&((y<1.2)|(y>1.5)|(x>-.72))))|((AB(x+.86-(1.19-y)*.373)<.065)&(y>.4)&(y<1.22)),ax=lambda x,y:.42+0*x,wr=.13)
+ ,'chick':dict(neck=.40,side='l',top=2.24,ez=-.05)}
 def frame(m):
     ys=np.where((m>.5).any(1))[0]; return ys.min(),ys.max()+1
 def view(n,v,S):
@@ -83,7 +85,7 @@ def build(n,dbg=False):
     zb=np.where(np.isnan(zb),zf-th,zb); zb=np.minimum(zb,zf-.10-.14*sh)
     thick=np.clip(dt*2.2,.10,p.get('tw',.6))
     if 'thin' in p: k=gaussian_filter((p['thin'](XX,YY)&M).astype(float),1.2); zb=zb*(1-k)+(zf-thick)*k
-    e=(1-headz)*(YY>1.25)*(1-gaussian_filter(((YY<1.75)&('thin' in p)&(AB(XX)>.44 if n in('kid','bunny') else False)).astype(float),1)); ez=p.get('ez',.0); zf=zf*(1-e)+np.clip(zf,ez-.02,ez+.16)*e; zb=zb*(1-e)+(zf-thick)*e   # 귀·왕관
+    e=(1-headz)*(YY>1.25)*(1-gaussian_filter(((YY<1.75)&('thin' in p)&(AB(XX)>.44 if n in('kid','bunny') else p['thin'](XX,YY) if n=='fairy' else False)).astype(float),1)); ez=p.get('ez',.0); zf=zf*(1-e)+np.clip(zf,ez-.02,ez+.16)*e; zb=zb*(1-e)+(zf-thick)*e   # 귀·왕관
     if 'rev' in p:   # 병목·왕관처럼 둥근 기둥
         for i in np.where(Y>p['rev'])[0]:
             j=np.where(M[i])[0]

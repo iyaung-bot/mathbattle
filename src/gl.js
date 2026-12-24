@@ -157,9 +157,9 @@ var MWGL = (function () {
 
   /* ── 움직임 ─────────────────────────────────────────────── */
   var NECK = [0, 1.02, 0], TAILP = [0, .5, -.3], tmp = new Float32Array(12);
-  var SZ = { bear: .979, squirrel: .941, cat: .941, dino: .968, slime: .853, robot: .899, penguin: 1.014, bunny: 1.012, kid: 1.037, chick: .961 };   /* 캐릭터별 크기 맞춤 */
+  var SZ = { bear: .979, squirrel: .941, cat: .941, dino: .968, slime: .853, robot: .899, penguin: 1.014, bunny: 1.012, kid: 1.037, chick: .961, fairy: .928 };   /* 캐릭터별 크기 맞춤 */
   var HAND = { bear: [3, .6, .6, .1], slime: [3, .62, .55, 0], robot: [2, -.55, .6, 0], kid: [2, -.55, .7, .1] };   /* [팔, 손 위치] */
-  var FLIP = { kid: 1, bunny: 1, robot: 1 };   /* 무기가 잘 보이도록 반대쪽을 보여 주는 캐릭터 */
+  var FLIP = { kid: 1, fairy: 1, bunny: 1, robot: 1 };   /* 무기가 잘 보이도록 반대쪽을 보여 주는 캐릭터 */
   var TWO = { cat: 1, penguin: 1, dino: 1, kid: 1, bunny: 1 };   /* 두 손이 함께 움직이는 캐릭터 */
   /* st: {t(초), walk(0~1), atk(0~1 진행, -1=없음), happy, hit} → 뼈 7개 행렬 */
   function pose(name, st, out) {
@@ -169,12 +169,14 @@ var MWGL = (function () {
       var wind = a < .3 ? a / .3 : 1 - Math.min(1, (a - .3) / .16), hitk = a > .3 ? Math.max(0, 1 - Math.abs(a - .5) / .22) : 0;
       if (name === 'kid') { la = [-1.35 * wind + .95 * hitk, 0, 0]; lb = la; br[0] += -.16 * wind + .28 * hitk; }
       else if (name === 'bear') { la = [-.2 * wind, .5 * hitk, 0]; lb = [.1 * wind, 0, 0]; br[1] += .5 * wind - .75 * hitk; br[0] += .15 * hitk; bt[2] += .16 * hitk; }
+      else if (name === 'fairy') { la = [-1 * wind + .3 * hitk, 0, 0]; lb = [.25 * wind, 0, 0]; br[0] += -.1 * wind + .14 * hitk; bt[1] += .1 * wind; }
       else if (name === 'slime') { lb = [.7 * wind - 1.25 * hitk, 0, 0]; br[1] += -.45 * wind + .5 * hitk; bt[1] -= .03 * wind; bt[2] += .14 * hitk; }
       else if (name === 'chick') { la = [0, 0, -1.1 * wind]; lb = [0, 0, 1.1 * wind]; br[0] += -.2 * wind + .5 * hitk; bt[1] += .22 * wind + .1 * hitk; bt[2] += .18 * hitk; tl = [.5 * wind, 0, 0]; }
       else if (name === 'robot') { la = [-.9 * hitk, .3 * hitk, 0]; lb = [-.9 * hitk, -.3 * hitk, 0]; bt[2] += .12 * hitk; }
       else if (name === 'squirrel') { lb = [-1.7 * wind + .7 * hitk, 0, 0]; br[1] += -.3 * wind + .4 * hitk; }
       else { la = [-.35 * hitk, 0, 0]; lb = la; br[0] -= .16 * hitk; bt[2] -= .08 * hitk; }   /* 쏘기: 반동 */
     }
+    if (name === 'fairy') tl = [0, Math.sin(t * 11) * .16, 0];   /* 날개 파닥파닥 */
     if (h) { var j = Math.abs(Math.sin(t * 6)); bt[1] += j * .22 * h; if (!TWO[name]) { la = [0, 0, -1.3 * h * (.7 + .3 * j)]; lb = [0, 0, 1.3 * h * (.7 + .3 * j)]; } else { la = [-.5 * h * j, 0, 0]; lb = la; } hd[2] = Math.sin(t * 6) * .12 * h; }
     if (TWO[name]) { var m = (la[0] + lb[0]) / 2; if (a < 0 && !h) m = s * .12; la = lb = [m, 0, 0]; }
     if (st.hit) { hd[0] -= .25 * st.hit; br[0] -= .12 * st.hit; }
@@ -186,5 +188,10 @@ var MWGL = (function () {
     out.set(pivot([-.2, .4, 0], lg[0], 0, 0, 0, Math.max(0, -Math.cos(ph)) * .08 * w + bt[1] * h, 0), 48); out.set(pivot([.2, .4, 0], lh[0], 0, 0, 0, Math.max(0, Math.cos(ph)) * .08 * w + bt[1] * h, 0), 60);
     return out;
   }
-  return { create: create, pose: pose, rgba: rgba, FLIP: FLIP };
+  /* 모형 위의 한 점(총구 등)이 지금 화면 세계의 어디인지: unit()과 같은 셈 */
+  function point(name, o, p) {
+    var B = o.pose, b = (o.bone || 0) * 12, q = [0, 1, 2].map(function (i) { return B[b + i * 4] * p[0] + B[b + i * 4 + 1] * p[1] + B[b + i * 4 + 2] * p[2] + B[b + i * 4 + 3]; }), c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = (o.s || 1) * (SZ[name] || 1), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l);
+    return [c * k * mx * q[0] + s * sl * k * q[1] + s * cl * k * q[2] + o.x, cl * k * q[1] - sl * k * q[2] + o.y, -s * k * mx * q[0] + c * sl * k * q[1] + c * cl * k * q[2] + o.z];
+  }
+  return { create: create, pose: pose, point: point, rgba: rgba, FLIP: FLIP };
 })();

@@ -3,7 +3,7 @@ import sys, json, struct, numpy as np, cv2, xatlas, trimesh, time, os
 import fast_simplification as fs
 from concurrent.futures import ProcessPoolExecutor
 from fuse import *
-TS=512; OUT=os.environ.get('OUT','out'); SIZE={'bunny':2.95,'robot':2.62,'slime':2.45,'squirrel':2.4,'cat':2.4,'chick':2.45,'kid':2.35,'bear':2.35,'dino':2.35,'penguin':2.2}
+TS=512; OUT=os.environ.get('OUT','out'); SIZE={'bunny':2.95,'robot':2.62,'slime':2.45,'squirrel':2.4,'cat':2.4,'chick':2.45,'kid':2.35,'bear':2.35,'dino':2.35,'penguin':2.2,'fairy':2.72}
 BODY,HEAD,AA,AB,LA,LB,TAIL=range(7)
 def nrm(a): return a/(np.linalg.norm(a,axis=-1,keepdims=True)+1e-9)
 def vnorm(v,f):
@@ -43,8 +43,9 @@ def weights(n,r,v):
     put(LA,st(.40,.24,y)*(x<0)); put(LB,st(.40,.24,y)*(x>=0))
     if n in('bear','slime','robot'): put(AA,st(.44,.64,-x)*(y<1.02)); put(AB,st(.44,.64,x)*(y<1.02))
     if n=='kid': put(AA,np.maximum(st(.40,.56,-x)*(y<.95),wp*(x<0))); put(AB,st(.40,.56,x)*(y<1.0)*(y>.35))
+    if n=='fairy': put(TAIL,((np.abs(x)>.5+np.maximum(0,y-1.2)*.9)*(y<1.48)*(z<-.02)*(1-wp)).astype(float)); put(AA,np.maximum(st(.40,.56,-x)*(y<.98)*(y>.5)*(z>-.02),wp*(x<0))); put(AB,st(.40,.56,x)*(y<.98)*(y>.5)*(z>-.02))
     if n=='chick': put(AA,st(.44,.62,-x)*(y<1.0)*(y>.3)); put(AB,st(.44,.62,x)*(y<1.0)*(y>.3))
-    hd=st(.97,1.13,y)*(1-wp); 
+    hd=st(.97,1.13,y)*(1-wp)*(1-(b0==TAIL)); 
     hand={'bear':(x>.5)*(y<.85),'slime':(x>.6)*(y<.85),'robot':(x<-.5)*(y<.98),'kid':np.maximum(wp*(x<0),((x<-.72)*(y>.85)*(y<1.6))|((x<-.5)*(y>.9)*(y<1.3)))}.get(n)   # 공격할 때 큰 무기로 바뀌는 손 무기
     if hand is not None: m=hand>0; b0=np.where(m,TAIL,b0); w=np.where(m,1,w); hd=np.where(m,0,hd)
     if n=='squirrel': put(TAIL,st(.72,.95,x)); hd=hd*(1-st(.8,.95,x))

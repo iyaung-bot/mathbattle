@@ -69,7 +69,7 @@
     // object bar
     inner += '<rect x="' + RULER_X + '" y="14" width="' + (len * PXCM) + '" height="30" rx="12" fill="' + (opts.color || '#fb7185') + '" stroke="#33265c" stroke-width="4"/>';
     if (opts.label) inner += '<text x="' + (RULER_X + len * PXCM / 2) + '" y="36" text-anchor="middle" font-size="18" font-weight="800" fill="#fff" font-family="Jua, Pretendard, sans-serif">' + esc(opts.label) + '</text>';
-    inner += '<rect x="' + RULER_X + '" y="70" width="' + (16 * PXCM) + '" height="50" rx="6" fill="#fde68a" stroke="#92400e" stroke-width="4"/>';
+    inner += '<rect x="' + (RULER_X - 10) + '" y="70" width="' + (16 * PXCM + 20) + '" height="50" rx="6" fill="#fde68a" stroke="#92400e" stroke-width="4"/>';
     for (i = 0; i <= 16; i++) {
       var x = RULER_X + i * PXCM;
       inner += '<line x1="' + x + '" y1="70" x2="' + x + '" y2="' + (i % 5 === 0 ? 94 : 84) + '" stroke="#92400e" stroke-width="' + (i % 5 === 0 ? 3 : 2) + '"/>';
@@ -81,7 +81,7 @@
     var inner = '', i;
     inner += '<rect x="' + RULER_X + '" y="8" width="' + (a * PXCM) + '" height="24" rx="9" fill="#60a5fa" stroke="#33265c" stroke-width="3"/>';
     inner += '<rect x="' + RULER_X + '" y="38" width="' + (b * PXCM) + '" height="24" rx="9" fill="#f472b6" stroke="#33265c" stroke-width="3"/>';
-    inner += '<rect x="' + RULER_X + '" y="84" width="' + (16 * PXCM) + '" height="46" rx="5" fill="#fde68a" stroke="#92400e" stroke-width="4"/>';
+    inner += '<rect x="' + (RULER_X - 10) + '" y="84" width="' + (16 * PXCM + 20) + '" height="46" rx="5" fill="#fde68a" stroke="#92400e" stroke-width="4"/>';
     for (i = 0; i <= 16; i++) {
       var x = RULER_X + i * PXCM;
       inner += '<line x1="' + x + '" y1="84" x2="' + x + '" y2="' + (i % 5 === 0 ? 106 : 96) + '" stroke="#92400e" stroke-width="' + (i % 5 === 0 ? 3 : 2) + '"/>';

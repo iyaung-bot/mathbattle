@@ -1,8 +1,8 @@
-/* 수학전쟁 초1·초2 — 캐릭터 도감 & 2022 개정 23개 단원 */
+/* 수학전쟁 캐릭터 도감 & 1·2학년 23개 단원 (3~6학년은 assets/bank.json) */
 (function (global) {
   'use strict';
 
-  // 10종 캐릭터 (5번 제외 · 11번 뿅망치 꼬마 포함)
+  // 11종 캐릭터
   var CHARS = {
     bear: {
       id: 'bear', name: '젤리 펀치 곰돌이', short: '곰돌이', emoji: '🐻', role: '근접 돌격', tag: '하 난이도 기본', tier: 1, cost: 10,
@@ -23,6 +23,11 @@
       id: 'kid', name: '뿅망치 꼬마', short: '뿅망치', emoji: '🔨', role: '개구쟁이 스턴 돌격', tag: '3연속 정답 보너스', tier: 2, cost: 50,
       desc: '뿅망치로 톡! 맞은 적은 잠깐 멍~해져요.',
       hp: 265, atk: 50, atkInt: 0.8, range: 0.052, speed: 0.038, r: 0.029, kind: 'melee', stun: 0.45
+    },
+    fairy: {
+      id: 'fairy', name: '반짝 별요정', short: '별요정', emoji: '🌟', role: '치료 요정', tag: '상점 소환', tier: 2, cost: 60,
+      desc: '별막대로 별을 쏘고, 가까운 우리 편을 치료해 줘요.',
+      hp: 170, atk: 24, atkInt: 0.95, range: 0.15, speed: 0.027, r: 0.028, kind: 'ranged', proj: 'star', heal: 8, healR: 0.13
     },
     dino: {
       id: 'dino', name: '아기 공룡 뽀짝이', short: '뽀짝이', emoji: '🦖', role: '불꽃 돌격', tag: '상점 소환', tier: 2, cost: 25,
@@ -55,7 +60,7 @@
       hp: 335, atk: 55, atkInt: 0.72, range: 0.055, speed: 0.044, r: 0.032, kind: 'melee', elite: true
     }
   };
-  var CHAR_ORDER = ['bear', 'cat', 'slime', 'bunny', 'kid', 'dino', 'squirrel', 'robot', 'penguin', 'chick'];
+  var CHAR_ORDER = ['bear', 'cat', 'slime', 'bunny', 'kid', 'dino', 'squirrel', 'robot', 'penguin', 'fairy', 'chick'];
   // 스킬: 상대 캐릭터를 직접 혼내 주는 마법. cost=별, cd=다시 쓰기까지(초), r=범위(길 전체=1), dmg=피해, stun=멈춤(초)
   var SKILLS = {
     bolt: { id: 'bolt', name: '번개', cost: 30, cd: 25, n: 3, dmg: 135, stun: .8, desc: '가장 튼튼한 적 3명에게 찌릿!' },
@@ -63,7 +68,7 @@
     meteor: { id: 'meteor', name: '메테오', cost: 60, cd: 50, r: .08, dmg: 140, delay: .9, desc: '가장 많이 모인 곳에 쾅!' }
   };
   var SKILL_ORDER = ['bolt', 'ice', 'meteor'];
-  var SHOP_ORDER = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick'];
+  var SHOP_ORDER = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'fairy', 'chick'];
 
   // v3.0 냥코식 '별 모아 출격' — 난이도별 별(⭐) 보상 & 연속 정답 배율
   // 하 +15 / 중 +35 / 상 +60 · 3연속부터 ×1.25 · 5연속부터 ×1.5

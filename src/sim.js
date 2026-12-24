@@ -3,7 +3,7 @@
   'use strict';
   var D = MW.D = (typeof MWData !== 'undefined' ? MWData : window.MWData), U = MW.UNITS = {}, TY = D.CHAR_ORDER.concat(['boss']);
   /* 능력치는 캐릭터 표(v3.0.1) 값을 그대로 쓴다. 이동속도·사거리 = 길 전체 길이에 대한 비율 */
-  TY.forEach(function (k) { var c = D.CHARS[k] || D.BOSS[k]; U[k] = { id: k, name: c.name, short: c.short, cost: c.cost, role: c.role, desc: c.desc, hp: c.hp, atk: c.atk, cd: c.atkInt, sp: c.speed, rg: c.range, far: c.kind === 'ranged', proj: c.proj || '', splash: c.splash || 0, stun: c.stun || 0, slow: c.slow || 0, armor: c.armor || 0, heal: +c.heal || 0, knock: c.knock || 0, boss: !!c.boss }; });
+  TY.forEach(function (k) { var c = D.CHARS[k] || D.BOSS[k]; U[k] = { id: k, name: c.name, short: c.short, cost: c.cost, role: c.role, desc: c.desc, hp: c.hp, atk: c.atk, cd: c.atkInt, sp: c.speed, rg: c.range, far: c.kind === 'ranged', proj: c.proj || '', splash: c.splash || 0, stun: c.stun || 0, slow: c.slow || 0, armor: c.armor || 0, heal: +c.heal || 0, healR: c.healR || .09, knock: c.knock || 0, boss: !!c.boss }; });
   /* 스킬: 별로 쓰고, 다시 쓰려면 cd초를 기다린다. 고른 길의 상대 캐릭터에게만 통한다 (탑·성은 안 다친다) */
   var SK = MW.SKILL = D.SKILLS, SKO = MW.SKO = D.SKILL_ORDER;
   MW.TY = TY; MW.LANE = ['위', '중앙', '아래'];
@@ -62,7 +62,7 @@
       this.odd = !this.odd;   /* 누가 먼저 움직이는지 번갈아: 어느 편도 유리하지 않게 */
       for (var z = 0; z < n; z++) {
         i = this.odd ? z : n - 1 - z; a = us[i]; if (a.hp <= 0) continue; var d = a.d, dir = a.s ? -1 : 1; a.cd -= dt; if (a.slow > 0) a.slow -= dt; if (a.ice > 0) a.ice -= dt;
-        if (d.heal) { a.ht -= dt; if (a.ht <= 0) { a.ht = 1; for (j = 0; j < n; j++) { b = us[j]; if (b !== a && b.s === a.s && b.l === a.l && b.hp > 0 && Math.abs(b.x - a.x) < .09) b.hp = Math.min(b.mx, b.hp + d.heal * a.atk / d.atk); } } }
+        if (d.heal) { a.ht -= dt; if (a.ht <= 0) { a.ht = 1; for (j = 0; j < n; j++) { b = us[j]; if (b !== a && b.s === a.s && b.l === a.l && b.hp > 0 && Math.abs(b.x - a.x) < d.healR) b.hp = Math.min(b.mx, b.hp + d.heal * a.atk / d.atk); } } }
         if (a.stun > 0) { a.stun -= dt; a.m = 3; continue; }
         var best = null, bd = 9; for (j = 0; j < n; j++) { b = us[j]; if (b.s === a.s || b.l !== a.l || b.hp <= 0) continue; var q = Math.abs(b.x - a.x); if (q < bd) { bd = q; best = b; } }
         var foe = 1 - a.s, nx = this.next(foe, a.l), bx = nx < 0 ? (a.s ? .03 : .97) : TT[foe][nx], cd2 = (bx - a.x) * dir;
