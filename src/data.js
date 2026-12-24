@@ -1,4 +1,4 @@
-/* 수학전쟁 캐릭터 도감 & 1·2학년 23개 단원 (3~6학년은 assets/bank.json) */
+/* 배틀수학 캐릭터 도감 & 1·2학년 23개 단원 (3~6학년은 assets/bank.json) */
 (function (global) {
   'use strict';
 

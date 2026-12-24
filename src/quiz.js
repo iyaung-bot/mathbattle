@@ -1,4 +1,4 @@
-/* 수학전쟁 초1·초2 — 23개 단원 × 95개 차시 × 난이도 3 랜덤 문제 엔진 (v1.1) */
+/* 배틀수학 초1·초2 — 23개 단원 × 95개 차시 × 난이도 3 랜덤 문제 엔진 (v1.1) */
 (function (global) {
   'use strict';
   var D = global.MWData, V = global.MWVis;

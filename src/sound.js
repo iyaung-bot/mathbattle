@@ -1,4 +1,4 @@
-/* 수학전쟁 3D — 소리 (파일 없이 합성) */
+/* 배틀수학 3D — 소리 (파일 없이 합성) */
 (function (MW) {
   'use strict';
   var ac, out, on = true, bgm = null; try { on = localStorage.getItem('mw3-snd') !== '0'; } catch (e) {}

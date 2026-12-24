@@ -1,4 +1,4 @@
-/* 수학전쟁 — 전투 규칙. 위·중앙·아래 세 길에서 탑을 무너뜨리며 상대 성으로! (화면과 분리되어 방장 기기에서만 돌아요) */
+/* 배틀수학 — 전투 규칙. 위·중앙·아래 세 길에서 탑을 무너뜨리며 상대 성으로! (화면과 분리되어 방장 기기에서만 돌아요) */
 (function (MW) {
   'use strict';
   var D = MW.D = (typeof MWData !== 'undefined' ? MWData : window.MWData), U = MW.UNITS = {}, TY = D.CHAR_ORDER.concat(['boss']);

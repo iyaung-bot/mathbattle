@@ -69,6 +69,30 @@
     }
   };
   MW.Feed = Feed;
+
+  // ═════ 내가 틀린 문제만으로 싸우기 ═════
+  /* 틀렸던 문제가 그대로 나온다. 또 틀리면 몇 문제 뒤에 숫자나 보기 순서를 바꿔 다시 나온다.
+     기다리는 사이나 모두 정복한 뒤에는 틀렸던 단원의 비슷한 문제가 나온다 */
+  function WrongFeed(refs, o) {
+    this.R = (o && o.rng) || Math.random; this.all = refs.slice(); this.rv = []; this.n = this.bad = this.lock = this.won = 0; this.sub = {};
+    this.q = refs.map(function (r) { return Rec.wrong(r); }).filter(Boolean).sort(function (a, b) { return b.n - a.n; }).map(function (w) { return { w: w, k: 0, due: 0 }; }); this.total = this.q.length;
+  }
+  WrongFeed.prototype = {
+    mode: 'auto', left: function () { return this.q.length; },
+    next: function () {
+      var n = ++this.n, i, x, p; for (i = 0; i < this.q.length; i++) { x = this.q[i]; if (x.due > n) continue; p = E.remake(x.w.r, x.k > 0, this.R); if (!p) { this.q.splice(i--, 1); continue; } p.old = x.w; p.rev = x.k + 1; p.first = x.w.r; this.x = x; return p; }
+      this.x = null; return this.like();
+    },
+    /* 비슷한 문제: 숫자를 새로 만드는 문제는 숫자만 바꾸고, 문제은행 문제는 같은 단원의 다른 문제로 */
+    like: function () {
+      var r = this.all[Math.floor(this.R() * this.all.length)], p = E.remake(r, true, this.R); if (!p || p.bank) { var F = this.sub[r[0]] = this.sub[r[0]] || new Feed({ keys: [r[0]], cap: 'high' }, { calm: 1, rng: this.R }); p = F.next(); } p.like = 1; return p;
+    },
+    done: function (p, r, quick) {
+      if (r === 1 && !quick) this.bad = 0; else if (!r) this.bad++; var x = this.x, w;
+      if (x) { if (r === 1) { this.q.splice(this.q.indexOf(x), 1); this.won++; } else { x.k++; x.due = this.n + 4; } } else if (!r && (w = Rec.wrong(p.ref))) { this.q.push({ w: w, k: 1, due: this.n + 4 }); this.total++; } return false;
+    }
+  };
+  MW.WrongFeed = WrongFeed;
   /* 문제를 읽지도 못할 만큼 빨리 고른 답인가 (고르는 문제에서만 본다) */
   MW.isGuess = function (p, ms) { return p.kind === 'choice' && ms < Math.min(3200, 650 + p.q.length * 26 + { low: 0, mid: 350, high: 800 }[p.diff]); };
   /* 틀린 뒤 풀이를 보는 시간(초) */

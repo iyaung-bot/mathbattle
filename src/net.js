@@ -1,4 +1,4 @@
-/* 수학전쟁 3D — 실시간 연결. 가입·서버 설정 없이 공개 중계(MQTT over WSS) 여러 곳에 동시에 붙고, 되는 곳을 골라 써요. */
+/* 배틀수학 3D — 실시간 연결. 가입·서버 설정 없이 공개 중계(MQTT over WSS) 여러 곳에 동시에 붙고, 되는 곳을 골라 써요. */
 (function (MW) {
   'use strict';
   MW.BROKERS = window.__MW_BROKERS || ['wss://mqtt.eclipseprojects.io:443/mqtt', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];

@@ -1,4 +1,4 @@
-/* 수학전쟁 문제용 그림 헬퍼 (SVG / HTML) */
+/* 배틀수학 문제용 그림 헬퍼 (SVG / HTML) */
 (function (global) {
   'use strict';
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

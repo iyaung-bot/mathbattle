@@ -1,4 +1,4 @@
-/* 수학전쟁 — 방장: 학생 목록·별·정답·승패를 관리. 선생님 큰 화면(또는 혼자 하기 기기)이 방장이에요. */
+/* 배틀수학 — 방장: 학생 목록·별·정답·승패를 관리. 선생님 큰 화면(또는 혼자 하기 기기)이 방장이에요. */
 (function (MW) {
   'use strict';
   var D = MW.D;
@@ -41,7 +41,7 @@
       if (k === 'a') {
         var now = Date.now(), diff = D.DIFF[e[3]] ? e[3] : 'low', unit = String(e[4] || '').slice(0, 12), ok = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]);
         /* 인터넷이 밀려 정답 여러 개가 한꺼번에 와도 별을 다 준다. 사람이 풀 수 없을 만큼 빠른 연타만 막는다 */
-        var x = e[6] === 1 && (p.rv || 0) < (p.w0 || 0) ? 1 : e[6] === 2 && this.sim.t - (p.spT === undefined ? -99 : p.spT) > 15 && p.ok + p.no - (p.spN || 0) >= 4 ? 2 : 0;
+        var x = e[6] === 1 && (p.rv || 0) < (p.w0 || 0) + (this.cfg.wrong || 0) ? 1 : e[6] === 2 && this.sim.t - (p.spT === undefined ? -99 : p.spT) > 15 && p.ok + p.no - (p.spN || 0) >= 4 ? 2 : 0;
         if (ok) { var vt = Math.max((p.lastA || 0) + 200, now - 6000); if (vt > now) return; p.lastA = vt; }
         if (ok === 1) {
           p.ok++; p.st++; p.best = Math.max(p.best, p.st); L[0]++; this.pay(p, D.starGain(diff, p.st) * (x === 1 ? 1.5 : 1)); if (x === 1) p.rv = (p.rv || 0) + 1; if (x === 2) this.strike(p, lane(e[5])); this.gainXp(p.s, { low: 1, mid: 1.7, high: 2.6 }[diff]);
