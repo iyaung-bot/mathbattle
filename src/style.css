@@ -1,3 +1,5 @@
+/* 이 화면은 늘 밝은 색으로 그린다 */
+:root{color-scheme:only light}@media(prefers-color-scheme:dark){:root{color-scheme:only light}}
 :root{--k:#10142a;--ink:#1b2347;--ink2:#5a648f;--sun:#ffd23c;--sand:#eef3ff;--blue:#2f86ff;--red:#f5403a;--big:Bagel,Jua,sans-serif;--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
 html,body{height:100%;overflow:hidden;background:#1a55d8;color:var(--ink);font:400 18px/1.4 Jua,sans-serif;overscroll-behavior:none;word-break:keep-all}

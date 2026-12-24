@@ -256,5 +256,5 @@
 
   // ═════ 시작 ═════
   MW.dbg = function () { return cur; };
-  MW.start = function (assets, pics, star) { A = assets; PIC = pics; STAR = star; app = document.getElementById('app'); var q = new URLSearchParams(location.search), r = (q.get('r') || '').replace(/\D/g, '').slice(0, 6), t = (q.get('tv') || '').replace(/\D/g, '').slice(0, 6); if (t.length === 6) watch(t); else if (r) join(r, q.get('s') === '1' ? 1 : q.get('s') === '0' ? 0 : undefined); else home(); };
+  MW.start = function (assets, pics, star) { A = assets; PIC = pics; STAR = star; app = document.getElementById('app'); MW.guard(app, function () { var o = modal('<h2 class="o">화면 색이 이상해요</h2><p>휴대폰의 <b>다크 모드 확장 기능</b>이 게임 색을 바꾸고 있어요. 주소창 왼쪽 단추를 눌러 이 사이트에서는 꺼 주세요.</p><button class="btn g" style="margin-top:14px"><span>알겠어요</span></button>'); $('.btn', o).onclick = function () { o.remove(); }; }); var q = new URLSearchParams(location.search), r = (q.get('r') || '').replace(/\D/g, '').slice(0, 6), t = (q.get('tv') || '').replace(/\D/g, '').slice(0, 6); if (t.length === 6) watch(t); else if (r) join(r, q.get('s') === '1' ? 1 : q.get('s') === '0' ? 0 : undefined); else home(); };
 })(window.MW);

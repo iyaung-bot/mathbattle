@@ -1,12 +1,12 @@
 /* src/ 와 assets/ 를 합쳐 index.html 한 파일로 만든다.  사용: node tools/build.cjs */
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), R = path.join(__dirname, '..') + '/', rd = f => fs.readFileSync(R + f), tx = f => rd(f).toString('utf8'), z = f => zlib.deflateRawSync(rd('assets/' + f), { level: 9 }).toString('base64'), uri = f => 'data:image/webp;base64,' + rd('assets/' + f).toString('base64');
-const names = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick', 'fairy'], js = ['data', 'vis', 'fig', 'check', 'quiz', 'qr', 'lanes', 'gl', 'sim', 'host', 'sound', 'net', 'view', 'ui'].map(f => tx('src/' + f + '.js')).join('\n;\n');
+const names = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick', 'fairy'], js = ['data', 'vis', 'fig', 'check', 'quiz', 'qr', 'lanes', 'gl', 'sim', 'host', 'sound', 'net', 'view', 'guard', 'ui'].map(f => tx('src/' + f + '.js')).join('\n;\n');
 const font = (n, f, r) => `@font-face{font-family:${n};font-display:swap;src:url(data:font/woff2;base64,${rd('assets/' + f).toString('base64')}) format("woff2");unicode-range:${r}}`;
 const LAT = 'U+0-10FF', KOR = 'U+1100-11FF,U+2000-FFEF';
 const boot = tx('src/boot.js'); if (/<\/script/i.test(js + boot)) throw new Error('</script> in source');
 const html = `<!DOCTYPE html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a55d8"><title>수학전쟁</title><meta name="claude:search" content="초등 1~6학년 수학 문제를 풀어 별을 모으고 귀여운 3D 캐릭터를 위, 중앙, 아래 세 길로 보내 상대 성을 무너뜨리는 전략 게임. 다리, 탑, 미니맵이 있는 밝은 만화풍 전장. 혼자 하기와 학급 대전. Korean elementary math lane battle game.">
-<style>${font('Jua', 'jua_latin.woff2', LAT)}${font('Jua', 'jua_korean.woff2', KOR)}${font('Bagel', 'bagel_latin.woff2', LAT)}${font('Bagel', 'bagel_korean.woff2', KOR)}
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#1a55d8"><meta name="color-scheme" content="light dark"><meta name="darkreader-lock"><title>수학전쟁</title><meta name="claude:search" content="초등 1~6학년 수학 문제를 풀어 별을 모으고 귀여운 3D 캐릭터를 위, 중앙, 아래 세 길로 보내 상대 성을 무너뜨리는 전략 게임. 다리, 탑, 미니맵이 있는 밝은 만화풍 전장. 혼자 하기와 학급 대전. Korean elementary math lane battle game.">
+<style data-mw>${font('Jua', 'jua_latin.woff2', LAT)}${font('Jua', 'jua_korean.woff2', KOR)}${font('Bagel', 'bagel_latin.woff2', LAT)}${font('Bagel', 'bagel_korean.woff2', KOR)}
 ${tx('src/style.css')}</style></head><body><div id="app"></div><div class="load"><span>전장을 준비하는 중…</span><i></i></div>
 <script>window.PACK={models:"${z('models.bin')}",world:"${z('world.bin')}",bank:"${z('bank.json')}",faces:"${uri('faces.webp')}",weapons:"${uri('weapons.webp')}",ground:{fantasy:"${uri('ground_fantasy.webp')}",snow:"${uri('ground_snow.webp')}"},star:"${uri('star.webp')}",pic:{${names.map(n => n + ':"' + uri('pic_' + n + '.webp') + '"').join(',')}}};</script>
 <script>${tx('src/inflate.js')}</script>
