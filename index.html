@@ -3143,13 +3143,13 @@ var MWGL = (function () {
   var CAP = MW.CAP = 12, TT = MW.TT = [[.15, .35], [.85, .65]], SPAWN = [.03, .97], REACH = .012;
 
   /* 팀전 속도: 탑과 성은 아무리 많이 몰려와도 정해진 빠르기보다 빨리 닳지 않는다 (경기 시간에 대한 비율). 성은 2/3, 1/3이 될 때 보호막이 켜져 막을 시간을 준다 */
-  var PACE = MW.PACE = { tower: .1, castle: .4, guard: .03, push: .24, hurt: .5, rush: .5 };
+  var PACE = MW.PACE = { tower: .06, castle: .2, guard: .03, push: .24, hurt: .5, rush: .5, up: .8, down: .4, cap: 4, end: .5 };
 
   function Sim(o) {
     o = o || {}; this.max = o.castle ? [o.castle[0], o.castle[1]] : [1200, 1200]; this.hp = this.max.slice(); this.tm = o.tower ? [o.tower[0], o.tower[1]] : [600, 600];
     this.tw = [0, 1].map(function (s) { return [0, 1, 2].map(function () { return [this.tm[s], this.tm[s]]; }, this); }, this);   /* tw[편][길][0=안쪽,1=바깥] */
     this.guard = o.guard || 1; this.u = []; this.id = o.id || 1; this.t = 0; this.lv = [1, 1]; this.ul = [0, 0]; this.dmg = {}; this.tc = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.cc = [0, 0]; this.sh = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.ev = []; this.fx = []; this.fid = o.fid || 0; this.met = []; this.rush = 1;
-    this.pace = o.pace || 0; this.gd = [0, 0]; this.gn = [0, 0]; this.bk = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]];
+    this.pace = o.pace || 0; this.gd = [0, 0]; this.gn = [0, 0]; this.cheer = [[1, 1, 1], [1, 1, 1]]; this.bk = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]];
   }
   Sim.prototype = {
     laneN: function (s, l) { var n = 0; for (var i = 0; i < this.u.length; i++) if (this.u[i].s === s && this.u[i].l === l) n++; return n; },
@@ -3164,7 +3164,7 @@ var MWGL = (function () {
     /* 이 길에서 다음에 부숴야 할 상대 건물: 1=바깥 탑, 0=안쪽 탑, -1=성 */
     next: function (foe, l) { var t = this.tw[foe][l]; return t[1] > 0 ? 1 : t[0] > 0 ? 0 : -1; },
     hurt: function (a, b, v) {
-      if (b.hp <= 0) return; v *= (1 - b.d.armor) * (b.ice > 0 ? SK.ice.frail : 1); b.hp -= v; if (!a) return;
+      if (b.hp <= 0) return; v *= (1 - b.d.armor) * (b.ice > 0 ? SK.ice.frail : 1); if (a && this.pace) v *= this.cheer[a.s][a.l]; b.hp -= v; if (!a) return;
       if (a.d.stun && !b.d.boss) b.stun = Math.max(b.stun, a.d.stun); if (a.d.slow) b.slow = 1.8; if (a.d.knock) { b.x = Math.max(.02, Math.min(.98, b.x + (a.s ? -1 : 1) * a.d.knock * .6)); b.stun = Math.max(b.stun, .35); }
       if (a.o) this.dmg[a.o] = (this.dmg[a.o] || 0) + v;
     },
@@ -3179,7 +3179,11 @@ var MWGL = (function () {
       this.hp[s] = line; this.gn[s]++; this.gd[s] = Math.max(8, Math.min(25, this.pace * PACE.guard)); this.ev.push(['guard', s]);
       this.u.forEach(function (b) { if (b.s === s || (s ? 1 - b.x : b.x) > .32) return; b.x += (s ? -1 : 1) * PACE.push; b.stun = Math.max(b.stun, 1.6); if (!b.d.boss) b.hp *= PACE.hurt; });
     },
-    fill: function (dt) { for (var s = 0; s < 2; s++) { this.gd[s] = Math.max(0, this.gd[s] - dt); for (var i = 0; i < 7; i++) { var r = (i < 6 ? this.tm[s] / PACE.tower : this.max[s] / PACE.castle) / this.pace * (1 + (this.rush - 1) * PACE.rush); this.bk[s][i] = Math.min(r * 1.5, this.bk[s][i] + r * dt); } } },
+    fill: function (dt) {
+      /* 응원 힘: 길마다 수가 밀리는 쪽은 더 세게, 몰려 있는 쪽은 서로 걸려 조금 약하게 친다. 한번 밀려도 다시 버틸 수 있다. 돌격 시간에는 약해져서 승부가 난다 */
+      var w = [[0, 0, 0], [0, 0, 0]], self = this; this.u.forEach(function (x) { w[x.s][x.l] += (x.d.cost || 150) * x.k * (.4 + .6 * x.hp / x.mx); });
+      for (var l = 0, e = this.rush > 2 ? PACE.end * PACE.end : this.rush > 1 ? PACE.end : 1; l < 3; l++) for (var z = 0; z < 2; z++) { var q = (w[1 - z][l] + 40) / (w[z][l] + 40); self.cheer[z][l] = q > 1 ? Math.min(PACE.cap, Math.pow(q, PACE.up * e)) : Math.max(1 / PACE.cap, Math.pow(q, PACE.down * e)); }
+      for (var s = 0; s < 2; s++) { this.gd[s] = Math.max(0, this.gd[s] - dt); for (var i = 0; i < 7; i++) { var r = (i < 6 ? this.tm[s] / PACE.tower : this.max[s] / PACE.castle) / this.pace * (1 + (this.rush - 1) * PACE.rush); this.bk[s][i] = Math.min(r * 1.5, this.bk[s][i] + r * dt); } } },
     /* 스킬을 떨어뜨릴 곳: 이 길에서 반지름 r 안에 상대가 가장 많이(별값으로) 모인 자리 */
     aim: function (side, l, r) { var us = this.u.filter(function (x) { return x.s !== side && x.l === l && x.hp > 0; }), best = null, bv = 0; us.forEach(function (c) { var v = 0, m = 0; us.forEach(function (x) { if (Math.abs(x.x - c.x) <= r) { var w = (x.d.cost || 150) * x.k * (.3 + .7 * x.hp / x.mx); v += w; m += w * x.x; } }); if (v > bv) { bv = v; best = m / v; } }); return best; },
     zap: function (b, v, o) { v = Math.min(b.hp, v * (1 + .5 * (Math.min(9, b.k) - 1)) * (1 - b.d.armor)); b.hp -= v; if (o) this.dmg[o] = (this.dmg[o] || 0) + v; },
@@ -3278,7 +3282,7 @@ var MWGL = (function () {
     },
     /* 학생 행동. 번호(e[0])가 차례대로일 때만 받아들여 두 번 처리되지 않는다 */
     event: function (p, e) {
-      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { if (k === 'a') this.hit(p, e); return; } if (this.status !== 'play') return;
+      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { if (k === 'a') this.hit(p, e); return; } if (this.status !== 'play' && this.status !== 'pause') return;   /* 멈추기 직전에 낸 답도 받아 준다 */
       if (k === 'a') {
         var now = Date.now(), diff = D.DIFF[e[3]] ? e[3] : 'low', unit = String(e[4] || '').slice(0, 12), ok = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]);
         /* 인터넷이 밀려 정답 여러 개가 한꺼번에 와도 별을 다 준다. 사람이 풀 수 없을 만큼 빠른 연타만 막는다 */

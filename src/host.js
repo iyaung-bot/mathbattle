@@ -43,7 +43,7 @@
     },
     /* 학생 행동. 번호(e[0])가 차례대로일 때만 받아들여 두 번 처리되지 않는다 */
     event: function (p, e) {
-      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { if (k === 'a') this.hit(p, e); return; } if (this.status !== 'play') return;
+      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { if (k === 'a') this.hit(p, e); return; } if (this.status !== 'play' && this.status !== 'pause') return;   /* 멈추기 직전에 낸 답도 받아 준다 */
       if (k === 'a') {
         var now = Date.now(), diff = D.DIFF[e[3]] ? e[3] : 'low', unit = String(e[4] || '').slice(0, 12), ok = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]);
         /* 인터넷이 밀려 정답 여러 개가 한꺼번에 와도 별을 다 준다. 사람이 풀 수 없을 만큼 빠른 연타만 막는다 */
