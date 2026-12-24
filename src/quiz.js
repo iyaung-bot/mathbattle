@@ -77,9 +77,12 @@
   function bankQ(q) {
     return function (r) {
       var o = [{ t: q[1], ok: true }].concat(q[2].map(function (t) { return { t: t }; })); shuffle(o, r);
-      return { q: q[0], kind: 'choice', bank: true, choices: o.map(function (c) { return { t: c.t, vis: '' }; }), ans: o.findIndex(function (c) { return c.ok; }), vis: q[4] ? global.MWFig.draw(q[4], q[0]) : '', hint: q[3], opt: !!q[4] && !NEED.test(q[4].kind) && !/각도기/.test(q[0]) };
+      return { q: q[0], kind: 'choice', bank: true, choices: o.map(function (c) { return { t: c.t, vis: '' }; }), ans: o.findIndex(function (c) { return c.ok; }), vis: q[4] ? global.MWFig.draw(q[4], q[0]) : '', hint: '', sol: q[3], opt: !!q[4] && !NEED.test(q[4].kind) && !/각도기/.test(q[0]) };
     };
   }
+  /* 첫 번째 힌트에는 정답이 보이면 안 된다 */
+  function leaks(h, p) { var a = p.kind === 'choice' ? p.choices[p.ans].t : p.kind === 'num' ? p.ans : ''; if (!a || !h) return false; a = String(a).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return new RegExp('(?<![\\d./가-힣])' + a + '(?![\\d/%]|\\.\\d|[가-힣]{2})').test(h) || a.length > 1 && /^[가-힣 ]+$/.test(a) && h.indexOf(a) >= 0; }
+  var TIP0 = '아닌 것 같은 보기부터 하나씩 지워 봐요.';
   function loadBank(b) {
     b.u.forEach(function (u) { D.addUnit({ id: u[0], grade: u[1], sem: u[2], no: u[3], name: u[4] }, u[5]); UNIT_IDS.push(u[0]); BANK[u[0]] = b.q[u[0]]; });
   }
@@ -155,10 +158,10 @@
   ]);
   defL('g1_1_01', 4, 'low', [
     function (r) {
-      if (r() < 0.5) return N('아무것도 없을 때의 수는 얼마일까요?', 0, { hint: '아무것도 없는 것을 0이라고 써요.' });
+      if (r() < 0.5) return N('아무것도 없을 때의 수는 얼마일까요?', 0, { hint: '1보다 1 작은 수를 떠올려 보세요.' });
       return C('0에 대한 설명으로 맞는 것은 어느 것일까요?', [
         { t: '아무것도 없는 것을 나타내요', ok: true }, { t: '가장 큰 수예요' }, { t: '1보다 큰 수예요' }, { t: '수를 셀 때 쓰지 않아요' }
-      ], r, { hint: '아무것도 없을 때 0이라고 써요.' });
+      ], r, { hint: '빈 접시에 사과가 몇 개 있는지 떠올려 보세요.' });
     }
   ]);
   defL('g1_1_01', 4, 'mid', [
@@ -319,7 +322,7 @@
     function (r) { var n = ri(1, 9, r); return N('10 + □ = ' + (10 + n) + '에서 □에 알맞은 수는?', n, { vis: V.seqBoxes([10, '+', null, '=', 10 + n]), hint: (10 + n) + '에서 10을 빼요.' }); }
   ]);
   defL('g1_1_05', 1, 'low', [
-    function (r) { var k = ri(2, 5, r); return N('10이 ' + k + '개이면 얼마일까요?', k * 10, { hint: '10이 2개면 20이에요.' }); }
+    function (r) { var k = ri(2, 5, r); return N('10이 ' + k + '개이면 얼마일까요?', k * 10, { hint: '10씩 뛰어 세어 보세요.' }); }
   ]);
   defL('g1_1_05', 1, 'mid', [
     function (r) { var k = ri(2, 4, r), n = ri(1, 9, r); return N('10이 ' + k + '개, 1이 ' + n + '개인 수는 얼마일까요?', k * 10 + n, { hint: k + '0에서 ' + n + '만큼 더 간 수예요.' }); }
@@ -357,7 +360,7 @@
 
   // 1. 100까지의 수 — ①60~90 ②99까지의 수와 순서 ③크기 비교 ④짝수와 홀수
   defL('g1_2_01', 0, 'low', [
-    function (r) { var k = ri(6, 9, r); return N('10이 ' + k + '개인 수는 얼마일까요?', k * 10, { hint: '10이 9개면 90이에요.' }); }
+    function (r) { var k = ri(6, 9, r); return N('10이 ' + k + '개인 수는 얼마일까요?', k * 10, { hint: '10씩 뛰어 세어 보세요.' }); }
   ]);
   defL('g1_2_01', 0, 'mid', [
     function (r) { var a = ri(6, 9, r), b = ri(1, 9, r); return N('10이 ' + a + '개, 1이 ' + b + '개인 수는 얼마일까요?', a * 10 + b, { hint: a + '0에서 ' + b + '만큼 더 간 수예요.' }); }
@@ -415,10 +418,10 @@
     function (r) { var a = ri(1, 9, r), b = 10 - a; var seen = {}; var opts = [{ t: a + gwa(a) + ' ' + b, ok: true }, { t: a + gwa(a) + ' ' + (b - 1 > 0 ? b - 1 : b + 1) }, { t: (a + 1) + gwa(a + 1) + ' ' + b }, { t: a + gwa(a) + ' ' + (b + 1) }]; var fl = []; opts.forEach(function (x) { if (!seen[x.t]) { seen[x.t] = 1; fl.push(x); } }); while (fl.length < 4) { var x2 = ri(1, 9, r), y2 = ri(1, 9, r), t2 = x2 + gwa(x2) + ' ' + y2; if (!seen[t2] && x2 + y2 !== 10) { seen[t2] = 1; fl.push({ t: t2 }); } } return C('두 수의 합이 10이 되는 것을 고르세요.', fl, r, { hint: '10이 되는 두 수를 짝지어 보세요.' }); }
   ]);
   defL('g1_2_02', 2, 'low', [
-    function (r) { var b = ri(1, 9, r); return N('10 - ' + b + ' = □', 10 - b, { vis: V.seqBoxes([10, '-', b, '=', null]), hint: '10을 ' + b + gwa(b) + ' ' + (10 - b) + euro(10 - b) + ' 가르기해요.' }); }
+    function (r) { var b = ri(1, 9, r); return N('10 - ' + b + ' = □', 10 - b, { vis: V.seqBoxes([10, '-', b, '=', null]), hint: '10을 ' + b + gwa(b) + ' 몇으로 가를 수 있는지 떠올려요.' }); }
   ]);
   defL('g1_2_02', 2, 'mid', [
-    function (r) { var a = ri(1, 9, r); return N('10 - □ = ' + a, 10 - a, { vis: V.seqBoxes([10, '-', null, '=', a]), hint: '10을 ' + a + gwa(a) + ' ' + (10 - a) + euro(10 - a) + ' 가르기해요.' }); }
+    function (r) { var a = ri(1, 9, r); return N('10 - □ = ' + a, 10 - a, { vis: V.seqBoxes([10, '-', null, '=', a]), hint: '10을 ' + a + gwa(a) + ' 몇으로 가를 수 있는지 떠올려요.' }); }
   ]);
   defL('g1_2_02', 2, 'high', [
     function (r) { var b = ri(1, 8, r), c = ri(1, 9, r); return N('10 - ' + b + ' + ' + c + ' = □', 10 - b + c, { vis: V.seqBoxes([10, '-', b, '+', c, '=', null]), hint: '앞의 뺄셈을 먼저 해요.' }); }
@@ -475,7 +478,7 @@
     function (r) { var h = ri(1, 12, r); return C('시계가 가리키는 시각은 몇 시 몇 분일까요?', timeOpts(h, 30, r), r, { vis: V.clockSVG(h, 30), hint: '긴바늘이 6을 가리키면 30분이에요.' }); }
   ]);
   defL('g1_2_03', 3, 'mid', [
-    function (r) { var h = ri(1, 12, r); return N(h + '시 30분일 때 긴바늘은 몇을 가리킬까요?', 6, { vis: V.clockSVG(h, 30), hint: '긴바늘이 6을 가리키면 30분이에요.' }); }
+    function (r) { var h = ri(1, 12, r); return N(h + '시 30분일 때 긴바늘은 몇을 가리킬까요?', 6, { vis: V.clockSVG(h, 30), hint: '그림에서 긴바늘을 찾아봐요. 긴바늘은 분을 나타내요.' }); }
   ]);
   defL('g1_2_03', 3, 'high', [
     function (r) { var h = ri(1, 12, r), nx = (h % 12) + 1; return C('지금 ' + h + '시 30분이에요. 1시간 뒤는 몇 시 몇 분일까요?', timeOpts(nx, 30, r), r, { vis: V.clockSVG(h, 30), hint: '1시간이 지나면 긴바늘은 한 바퀴 돌아 제자리로 와요.' }); }
@@ -849,7 +852,7 @@
 
   // 1. 네 자리 수 — ①1000과 몇천 ②네 자리 수 ③각 자리 숫자의 값 ④뛰어 세기와 크기 비교
   defL('g2_2_01', 0, 'low', [
-    function (r) { if (r() < 0.5) return N('100이 10개이면 얼마일까요?', 1000, { hint: '100이 10개면 1000이에요.' }); var k = ri(2, 9, r); return N('1000이 ' + k + '개인 수는 얼마일까요?', k * 1000, { hint: '1000이 ' + k + '개예요.' }); }
+    function (r) { if (r() < 0.5) return N('100이 10개이면 얼마일까요?', 1000, { hint: '100, 200, 300처럼 100씩 열 번 세어 보세요.' }); var k = ri(2, 9, r); return N('1000이 ' + k + '개인 수는 얼마일까요?', k * 1000, { hint: '1000이 ' + k + '개예요.' }); }
   ]);
   defL('g2_2_01', 0, 'mid', [
     function (r) { var k = ri(2, 9, r); return N(k + '천은 얼마일까요?', k * 1000, { hint: '1000이 ' + k + '개예요.' }); }
@@ -929,7 +932,7 @@
 
   // 3. 길이 재기 — ①1m ②1m와 cm ③합과 차 ④어림하기
   defL('g2_2_03', 0, 'low', [
-    function (r) { return N('1m는 몇 cm일까요?', 100, { hint: '1m는 100cm예요.' }); }
+    function (r) { return N('1m는 몇 cm일까요?', 100, { hint: '30cm 자 세 개를 이어도 1m가 안 돼요.' }); }
   ]);
   defL('g2_2_03', 0, 'mid', [
     function (r) { var k = ri(2, 4, r); return N(k + 'm는 몇 cm일까요?', k * 100, { hint: '1m가 100cm예요.' }); }
@@ -975,10 +978,10 @@
     function (r) { var h = ri(1, 12, r), m = pick([0, 30], r); return C('시계를 보고 알맞은 시각을 고르세요.', timeOpts(h, m, r), r, { vis: V.clockSVG(h, m), hint: m === 30 ? '긴바늘이 6을 가리켜요.' : '긴바늘이 12를 가리켜요.' }); }
   ]);
   defL('g2_2_04', 0, 'high', [
-    function (r) { var h = ri(1, 12, r), m = ri(1, 11, r) * 5; return N(h + '시 ' + m + '분일 때 긴바늘은 몇을 가리킬까요?', m / 5, { vis: V.clockSVG(h, m), hint: '긴바늘이 1이면 5분, 2면 10분, 3이면 15분이에요.' }); }
+    function (r) { var h = ri(1, 12, r), m = ri(1, 11, r) * 5; return N(h + '시 ' + m + '분일 때 긴바늘은 몇을 가리킬까요?', m / 5, { vis: V.clockSVG(h, m), hint: '긴바늘이 숫자 한 칸을 갈 때마다 5분씩 지나요. 5분씩 뛰어 세어 봐요.' }); }
   ]);
   defL('g2_2_04', 1, 'low', [
-    function (r) { var w = pick([['1시간', 60], ['2시간', 120], ['1시간 30분', 90], ['2시간 30분', 150]], r); return N(w[0] + '은 몇 분일까요?', w[1], { hint: '1시간은 60분이에요.' }); }
+    function (r) { var w = pick([['1시간', 60], ['2시간', 120], ['1시간 30분', 90], ['2시간 30분', 150]], r); return N(w[0] + '은 몇 분일까요?', w[1], { hint: w[1] === 60 ? '긴바늘이 한 바퀴 도는 데 걸리는 시간이에요.' : '1시간은 60분이에요.' }); }
   ]);
   defL('g2_2_04', 1, 'mid', [
     function (r) { var k = pick([70, 80, 90, 100, 110, 130, 140, 150], r), h = Math.floor(k / 60), m = k % 60, m2 = m === 50 ? 40 : m + 10; return C(k + '분은 몇 시간 몇 분일까요?', [{ t: h + '시간 ' + m + '분', ok: true }, { t: (h + 1) + '시간 ' + m + '분' }, { t: h + '시간 ' + m2 + '분' }, { t: (h + 1) + '시간 ' + m2 + '분' }], r, { hint: '60분이 1시간이에요.' }); }
@@ -1117,15 +1120,30 @@
     if (used && BANK[unitId]) { /* 한 번 나온 문제는 다 돌 때까지 다시 내지 않는다 */ var K = function (t) { return unitId + diff + t.li + '_' + t.j; }, left = list.filter(function (t) { return !used[K(t)]; }); if (!left.length) { list.forEach(function (t) { delete used[K(t)]; }); left = list; } list = left; }
     var it = list[Math.floor(r() * list.length)];
     if (K) used[K(it)] = 1;
-    var p = it.fn(r);
-    var usedLi = li !== null ? li : it.li;
+    return make(unitId, diff, it.li, it, Math.floor(r() * 4294967296), li !== null);
+  }
+  /* 같은 번호와 씨앗이면 언제나 똑같은 문제가 나온다 → 틀린 문제를 번호만 적어 두고 다시 낼 수 있다 */
+  function make(unitId, diff, li, it, seed, one) {
+    var p = tag(it.fn(makeRng(seed)), unitId, diff, li, [it.j, seed]); p.tpl = unitId + (one ? '#l' + li : '') + '-' + diff + '-' + (one ? it.j : li + '_' + it.j);
+    if (p.bank) { p.hint = ((global.MWTips || {})[unitId] || [])[li] || ''; if (!p.hint || leaks(p.hint, p) && !leaks(p.q, p)) p.hint = TIP0; } return p;
+  }
+  function tag(p, unitId, diff, usedLi, ref) {
     var u = D.UNIT_MAP[unitId], dd = D.DIFF[diff], les = D.LESSONS && D.LESSONS[unitId] && D.LESSONS[unitId][usedLi];
     p.unit = unitId; p.unitName = u ? u.name : unitId; p.unitFull = u ? (u.grade + '-' + u.sem + ' ' + u.name) : unitId; p.diff = diff; p.diffLabel = dd.label;
     p.lesson = usedLi; p.lessonName = les ? les.name : ''; p.lessonFull = les ? (p.unitFull + ' · ' + les.name) : p.unitFull;
     p.selKey = unitId + '#' + usedLi;
-    p.tpl = unitId + (li !== null ? '#l' + usedLi : '') + '-' + diff + '-' + (li !== null ? it.j : usedLi + '_' + it.j);
+    p.ref = [unitId, usedLi, diff].concat(ref); p.tpl = unitId + diff + ref[0];
     if (!p.say) p.say = sayOf(p.q);
     return p;
+  }
+  /* ref 로 문제 다시 만들기. fresh=true 면 같은 종류의 새 숫자 문제(1·2학년)나 보기 순서만 바꾼 문제(3~6학년) */
+  function remake(ref, fresh, r) {
+    r = r || Math.random; var u = ref[0], l = ref[1], d = ref[2], T = global.MWThink, i; if (!D.UNIT_MAP[u] || !D.DIFF[d]) return null;
+    try {
+      if (/^x\d+$/.test(ref[3])) { if (!T) return null; var k = +ref[3].slice(1); return fresh ? T.make(u, l, d, r, 0, k) : T.build(u, k, d, ref[4]); }
+      var it = (tplList(u, d, l) || [])[ref[3]]; if (!it) return null; if (!fresh) return make(u, d, l, it, ref[4], true);
+      for (i = 0; i < 40; i++) { var p = make(u, d, l, it, Math.floor(r() * 4294967296), true); if (p.bank || !global.MWCheck || !global.MWCheck.problem(p)) return p; }
+    } catch (e) { } return null;
   }
   /* 읽어 주기용 말: 기호와 단위를 말로 바꾼다 */
   function sayOf(q) {
@@ -1162,12 +1180,12 @@
     for (var i = 0; i < av.length; i++) { x -= w[av[i]]; if (x <= 0) return av[i]; }
     return av[av.length - 1];
   };
-  QuizSession.prototype.next = function (forcedDiff) {
-    var diff = forcedDiff || this.pickDiff();
-    if (this.diffs.indexOf(diff) < 0) diff = this.diffs[this.diffs.length - 1];
+  /* forcedDiff 는 난이도 또는 (고른 단원 → 난이도) 함수, choose 는 단원을 고르는 함수 */
+  QuizSession.prototype.next = function (forcedDiff, choose) {
     var self = this, p = null;
     for (var attempt = 0; attempt < 12; attempt++) {
-      var tk = self.tokens[Math.floor(self.rng() * self.tokens.length)];
+      var tk = choose ? choose(self.tokens) : self.tokens[Math.floor(self.rng() * self.tokens.length)], diff = (typeof forcedDiff === 'function' ? forcedDiff(tk) : forcedDiff) || self.pickDiff();
+      if (self.diffs.indexOf(diff) < 0) diff = self.diffs[self.diffs.length - 1];
       var cand = generate(tk.unit, diff, self.rng, tk.lesson, self.used);
       var key = tk.key + '|' + diff, akey = key + '|ans';
       if (attempt < 9 && !cand.bank && (self.last[key] === cand.tpl || (self.last[akey] === cand.ans && self.last[key] === cand.tpl))) continue;
@@ -1180,7 +1198,7 @@
 
   global.MWEngine = {
     T: T, TL: TL, UNIT_IDS: UNIT_IDS, TPL_COUNT: TPL_COUNT, LESSON_COUNT: LESSON_COUNT, DIFFS: ['low', 'mid', 'high'],
-    loadBank: loadBank, sayOf: sayOf, generate: generate, build: build, generateByKey: generateByKey, parseSelKey: parseSelKey, tplCount: tplCount, tplList: tplList,
+    loadBank: loadBank, remake: remake, tag: tag, leaks: leaks, sayOf: sayOf, generate: generate, build: build, generateByKey: generateByKey, parseSelKey: parseSelKey, tplCount: tplCount, tplList: tplList,
     QuizSession: QuizSession, makeRng: makeRng, korNum: korNum, shuffle: shuffle, josa: josa, eul: eul, iGa: iGa, eunNeun: eunNeun, gwa: gwa, euro: euro
   };
 })(typeof window !== 'undefined' ? window : globalThis);

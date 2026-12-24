@@ -1,6 +1,6 @@
 /* src/ 와 assets/ 를 합쳐 index.html 한 파일로 만든다.  사용: node tools/build.cjs */
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), R = path.join(__dirname, '..') + '/', rd = f => fs.readFileSync(R + f), tx = f => rd(f).toString('utf8'), z = f => zlib.deflateRawSync(rd('assets/' + f), { level: 9 }).toString('base64'), uri = f => 'data:image/webp;base64,' + rd('assets/' + f).toString('base64');
-const names = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick', 'fairy'], js = ['data', 'vis', 'fig', 'check', 'quiz', 'qr', 'lanes', 'gl', 'sim', 'host', 'sound', 'net', 'view', 'guard', 'ui'].map(f => tx('src/' + f + '.js')).join('\n;\n');
+const names = ['bear', 'squirrel', 'cat', 'dino', 'slime', 'robot', 'penguin', 'bunny', 'kid', 'chick', 'fairy'], js = ['data', 'vis', 'fig', 'check', 'recheck', 'tips', 'quiz', 'think', 'qr', 'lanes', 'gl', 'sim', 'host', 'sound', 'net', 'learn', 'view', 'guard', 'touch', 'ui', 'book'].map(f => tx('src/' + f + '.js')).join('\n;\n');
 const font = (n, f, r) => `@font-face{font-family:${n};font-display:swap;src:url(data:font/woff2;base64,${rd('assets/' + f).toString('base64')}) format("woff2");unicode-range:${r}}`;
 const LAT = 'U+0-10FF', KOR = 'U+1100-11FF,U+2000-FFEF';
 const boot = tx('src/boot.js'); if (/<\/script/i.test(js + boot)) throw new Error('</script> in source');

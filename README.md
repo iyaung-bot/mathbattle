@@ -14,6 +14,11 @@
 | 1·2학년 문제 | `src/quiz.js` (숫자를 매번 새로 만들고, `src/check.js`가 다시 풀어 보고 맞을 때만 나갑니다) |
 | 3~6학년 문제 | `assets/bank.json` (선생님 문제 파일을 `node tools/bank.cjs 파일.jsonl` 로 넣습니다. `tools/solve.cjs`가 다시 풀어 답이 하나로 맞는 문제만 들어갑니다) |
 | 문제 속 그래프·도형 그림 | `src/vis.js`(1·2학년), `src/fig.js`(3~6학년) |
+| 생각하는 문제·움직이는 문제·특공 문제 | `src/think.js` (`src/recheck.js`가 다시 풀어 봅니다), 움직이는 문제판은 `src/touch.js` |
+| 첫 번째 힌트 | `src/tips.js` |
+| 맞춤 난이도·복수전·배지·기록 / 나의 기록 화면 | `src/learn.js` / `src/book.js` |
+| 우리 반 보스전 | `src/host.js`의 `raid`·`hit` |
+| 색을 뒤집는 확장 기능 막기 | `src/guard.js` (새 화면을 만들 때 글자색을 태그에 직접 쓰지 말고 클래스로 써야 합니다) |
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
 | 3D 화면·미니맵(선생님 전장 화면) / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
 | 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py fantasy snow` |
@@ -21,11 +26,15 @@
 
 ## 검사
     node tests/quiz.test.cjs 200     # 1·2학년 문제 정답 검산
+    node tests/think.test.cjs 60     # 생각하는·움직이는·특공 문제 검산
+    node tests/hint.test.cjs         # 첫 힌트에 정답이 보이지 않는지
+    node tests/learn.test.cjs        # 맞춤 난이도, 복수전, 찍기, 기록, 보스전
     node tests/bank.test.cjs         # 3~6학년 문제 모두 다시 풀기
     node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지
     node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · team · all)
 
 ## 알아 둘 점
+나의 기록은 학생이 쓰는 기기 안에만 저장됩니다(서버로 보내지 않습니다). 한 기기를 여럿이 쓰면 이름마다 따로 쌓입니다.
 학생 연결은 공개 MQTT 중계 서버를 씁니다. 실명 대신 번호나 별명을 쓰세요.
 캐릭터 3D 모델(`assets/models.bin`)은 `characters/`의 앞·뒤·옆 그림으로 만든 것입니다. 캐릭터마다 맞춘 값은 `tools/model/fuse.py`의 `P`에 있습니다.

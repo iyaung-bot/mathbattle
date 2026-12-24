@@ -44,12 +44,12 @@
     msg: function (m, br) {
       var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
       if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); return; }
-      if (m.k === 'j') { p = h.join(id, m.n, m.s); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
+      if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
       p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now();
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
       br.pub(b + '/p/' + id, h.me(p));
     },
-    tick: function (dt) { this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0; if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
+    tick: function (dt) { this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0; if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
     send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
     close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
   };
@@ -67,7 +67,7 @@
       if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); m.at = Date.now(); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
       if (m.k === 'who' && this.name) { this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
     },
-    join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s }); },
+    join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero }); },
     ev: function (a) { this.pend.push([++this.seq].concat(a)); this.flush(); },
     flush: function () { if (this.ch && this.pend.length) this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: this.pend.slice(0, 20) }); },
     beat: function () { var now = Date.now(); this.n = (this.n || 0) + 1; if (this.ch) { if (now - this.last > 9000) { this.cb({ k: 'lost' }); this.connect(); return; } if (this.pend.length) this.flush(); else if (this.n % 7 === 0) this.ch.pub(this.b + '/c', { k: this.name ? 'b' : 'w', p: this.id }); } else { var b = this.b, id = this.id; if (this.n % 3 === 1) this.L.forEach(function (l) { l.up && l.pub(b + '/c', { k: 'w', p: id }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } } },

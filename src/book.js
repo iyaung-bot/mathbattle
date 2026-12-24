@@ -1,0 +1,45 @@
+/* 나의 기록: 틀린 문제 다시 풀기 · 단원별 실력 · 배지 · 캐릭터 도감. 모두 이 기기 안에만 저장된다 */
+(function (MW) {
+  'use strict';
+  var D = window.MWData, E = window.MWEngine, Rec = MW.Rec, U = MW.UNITS, ui = MW.ui, $ = ui.$, $$ = ui.$$, esc = ui.esc, mth = ui.mth, b2 = ui.b2, tapped = ui.tapped, TIT = ['', '동', '은', '금'], open = {};
+  function name(u) { var x = D.UNIT_MAP[u]; return x ? x.grade + '-' + x.sem + ' ' + x.name : ''; }
+  function pct(a) { var n = a[0] + a[1]; return n ? Math.round(a[0] / n * 100) : 0; }
+  function items() { return Rec.me().w.map(function (w) { var p = E.remake(w.r); return p ? { w: w, p: p } : null; }).filter(Boolean); }
+
+  function page(keep) {
+    ui.leave(); var app = ui.app(), me = Rec.me(), L = items(), N = me.ok + me.no, us = Object.keys(me.u).filter(function (u) { return D.UNIT_MAP[u] && me.u[u][0] + me.u[u][1] > 2; }).sort(function (a, b) { return pct(me.u[a]) - pct(me.u[b]); }), show = open.w ? L : L.slice(0, 5), shU = open.u ? us : us.slice(0, 5);
+    app.innerHTML = '<div class="prep book">' + ui.head('나의 기록') + '<div class="card who1"><div class="row wrap"><b class="nm grow">' + esc(Rec.cur()) + '</b>' + b2('ch', '기록 주인 바꾸기', 's n') + '</div><div class="stats"><div><b>' + me.ok + '</b>맞힌 문제</div><div><b>' + (N ? Math.round(me.ok / N * 100) + '%' : '–') + '</b>정답률</div><div><b>' + me.bs + '</b>최고 연속</div><div><b>' + me.cq + '</b>정복한 오답</div></div></div>' +
+      '<div class="cols"><div class="col"><div class="card"><div class="row"><h3 class="grow" style="margin:0">틀린 문제 <span class="mut">' + L.length + '개</span></h3>' + (L.length ? b2('all', '모두 다시 풀기', 's r') : '') + '</div>' + (L.length ? '<p class="mut" style="margin:6px 0">한 번에 맞히면 목록에서 사라져요.</p><div class="wl">' + show.map(function (x, i) { return '<button data-w="' + i + '"><span class="wq">' + mth(x.p.q) + '</span><span class="wu">' + esc(name(x.p.unit)) + (x.w.n > 1 ? ' · ' + x.w.n + '번 틀림' : '') + '</span></button>'; }).join('') + '</div>' + (L.length > 5 ? '<button class="mini-b" id="mw">' + (open.w ? '접기' : L.length - 5 + '개 더 보기') + '</button>' : '') : '<p class="emp">' + (N ? '틀린 문제를 모두 정복했어요! 최고예요!' : '아직 푼 문제가 없어요. 문제를 풀면 여기에 기록돼요.') + '</p>') + '</div>' +
+      '<div class="card"><h3>단원별 실력</h3>' + (us.length ? shU.map(function (u) { var v = pct(me.u[u]); return '<div class="ub"><div class="row"><span class="grow">' + esc(name(u)) + '</span><b>' + v + '%</b><button class="btn s ' + (v < 80 ? 'y' : 'n') + '" data-u="' + u + '"><span>연습</span></button></div><div class="bar1"><i style="width:' + v + '%;--v:' + (v < 60 ? '#f5403a' : v < 80 ? '#ffae1c' : '#38c94a') + '"></i></div></div>'; }).join('') + (us.length > 5 ? '<button class="mini-b" id="mu">' + (open.u ? '접기' : us.length - 5 + '개 더 보기') + '</button>' : '') : '<p class="emp">단원마다 3문제 넘게 풀면 나와요.</p>') + '</div></div>' +
+      '<div class="col"><div class="card"><h3>배지 <span class="mut">' + Object.keys(me.bd).length + '/' + MW.BADGES.length + '</span></h3><div class="bds">' + MW.BADGES.map(function (b) { var v = b[3](me), on = !!me.bd[b[0]]; return '<div class="bd ' + (on ? 'on' : '') + '">' + ui.ic('star') + '<b>' + b[1] + '</b><span>' + b[2] + '</span>' + (on ? '' : '<i>' + Math.min(v[0], v[1]) + '/' + v[1] + '</i>') + '</div>'; }).join('') + '</div></div>' +
+      '<div class="card"><h3>캐릭터 도감</h3><p class="mut" style="margin-bottom:8px">출격시키거나 틀린 문제를 정복하면 친해져요. 레벨이 올라도 전투 능력치는 그대로예요.</p><div class="dex">' + D.SHOP_ORDER.map(function (k) { var h = Rec.hero(k), w = h.to ? Math.round((h.x - h.from) / (h.to - h.from) * 100) : 100; return '<div class="dx m' + h.m + (h.x ? '' : ' no') + '">' + ui.img(k) + '<b>' + U[k].short + '</b><span>Lv.' + h.lv + (h.m ? ' ' + TIT[h.m] + '메달' : '') + '</span><div class="bar1"><i style="width:' + w + '%"></i></div></div>'; }).join('') + '</div></div></div></div><p class="mut ft">이 기록은 지금 쓰는 기기에만 남아요. 다른 기기에서는 보이지 않아요.</p></div>';
+    $('#bk').onclick = tapped(ui.home); $('#ch').onclick = tapped(owner); var a = $('#all'); if (a) a.onclick = tapped(function () { run(L.map(function (x) { return x.w; }), '틀린 문제 정복'); }); ['w', 'u'].forEach(function (k) { var m = $('#m' + k); if (m) m.onclick = tapped(function () { var y = $('.prep').scrollTop; open[k] = !open[k]; page(); $('.prep').scrollTop = y; }); });
+    $('.book').addEventListener('click', function (e) { var b = e.target.closest('[data-w],[data-u]'); if (!b) return; MW.snd.wake(); MW.snd.tap(); if (b.dataset.w) run([show[+b.dataset.w].w], '틀린 문제 정복'); else unit(b.dataset.u); });
+  }
+  /* 한 기기를 여럿이 쓸 때 */
+  function owner() {
+    var o = ui.modal('<h2 class="o">누구의 기록인가요?</h2><div class="own">' + Rec.names().map(function (n) { return '<button class="btn ' + (n === Rec.cur() ? 'y' : 'n') + '" data-n="' + esc(n) + '"><span>' + esc(n) + '</span></button>'; }).join('') + '</div><form class="row" style="margin-top:14px"><input class="in1 grow" maxlength="7" placeholder="새 번호나 별명" aria-label="새 번호나 별명"><button class="btn g"><span>추가</span></button></form><p class="mut" style="margin-top:10px">이름 대신 번호나 별명을 써 주세요.</p><div class="row ctr" style="margin-top:8px"><button class="btn s n" data-x><span>닫기</span></button>' + '<button class="btn s r" data-d><span>지금 기록 지우기</span></button></div>');
+    $('.own', o).onclick = function (e) { var b = e.target.closest('[data-n]'); if (b) go(b.dataset.n); }; $('form', o).onsubmit = function (e) { e.preventDefault(); var n = MW.clean($('input', o).value); if (n) go(n); }; $('[data-x]', o).onclick = function () { o.remove(); };
+    $('[data-d]', o).onclick = function () { o.remove(); ui.ask(esc(Rec.cur()) + '의 기록을 지울까요?', '지우기', function () { Rec.remove(Rec.cur()); page(); }, '지운 기록은 되돌릴 수 없어요.'); }; function go(n) { Rec.use(n); ui.LS.set('name', n === '나' ? '' : n); o.remove(); page(); }
+  }
+
+  // ═════ 조용히 연습하기 ═════
+  /* 틀린 문제 목록을 차례로. 또 틀리면 맨 뒤에 한 번 더 나온다 */
+  function List(ws) { this.q = ws.map(function (w) { return { w: w, k: 0 }; }); this.n = ws.length; this.bad = 0; this.rv = []; this.lock = 0; }
+  List.prototype = { mode: 'auto', next: function () { while (this.q.length) { var x = this.q.shift(), p = E.remake(x.w.r); if (p) { p.old = x.w; p.rev = 1; this.x = x; return p; } } return null; }, done: function (p, r) { if (r === 1) this.bad = 0; else { if (!r) this.bad++; if (this.x.k++ < 1) this.q.push(this.x); } return false; } };
+  function Unit(u) { this.F = new MW.Feed({ keys: [u], cap: 'high' }, { calm: 1 }); this.n = 10; this.i = 0; this.bad = 0; this.rv = this.F.rv; this.lock = 0; }
+  Unit.prototype = { mode: 'auto', next: function () { return this.i++ < this.n ? this.F.next() : null; }, done: function (p, r, q) { this.F.done(p, r, q); this.bad = this.F.bad; return false; } };
+  function unit(u) { prac(new Unit(u), name(u) + ' 연습', function () { unit(u); }); }
+  function run(ws, t) { prac(new List(ws), t); }
+  function retry(refs) { var l = [], s = {}; refs.forEach(function (r) { var w = Rec.wrong(r); if (w && !s[r.join()]) { s[r.join()] = 1; l.push(w); } }); if (l.length) run(l, '틀린 문제 정복'); else page(); }
+  function prac(F, title, again) {
+    ui.leave(); var app = ui.app(), n = 0, ok = 0, cq = 0, back = MW.Rec.me().w.length;
+    app.innerHTML = '<div class="prac"><div class="ph"><button class="btn n sq" id="bk" aria-label="뒤로">' + ui.ic('back') + '</button><h2 class="o grow">' + esc(title) + '</h2><b class="o cnt2"></b></div><div class="pg"><i></i></div><div class="qz"></div><div class="stage"></div></div>'; $('#bk').onclick = tapped(function () { page(); });
+    function pg() { $('.cnt2').textContent = Math.min(ok, F.n) + '/' + F.n; $('.pg i').style.width = Math.min(100, ok / F.n * 100) + '%'; } pg();
+    function pow(t, c) { var d = document.createElement('div'); d.className = 'pow o ' + (c || ''); d.innerHTML = t; $('.stage').appendChild(d); setTimeout(function () { d.remove(); }, c ? 2600 : 720); }
+    var q = new ui.Quiz($('.qz'), { keys: [], cap: 'high' }, function (r, p, quick, con) { n++; if (r) MW.snd.ok(); if (r === 1 || again && r) ok++; if (con) { cq++; pow('정복!'); MW.snd.combo(); } else if (r) pow(r === 1 ? '딩동댕!' : '맞았어요!'); pg(); }, { feed: F, badge: function (B) { pow('새 배지!<small>' + B[0][1] + '</small>', 'long'); }, empty: end });
+    function end() { MW.snd.win(); var left = Rec.me().w.length, o = ui.modal('<h2 class="o">' + (again ? '연습 끝!' : left ? '잘했어요!' : '모두 정복!') + '</h2><p>' + (again ? F.n + '문제 중 ' + Math.min(ok, F.n) + '문제를 맞혔어요.' : '틀렸던 문제 ' + cq + '개를 정복했어요!' + (left ? ' 남은 문제는 ' + left + '개예요.' : '')) + '</p><div class="row wrap ctr" style="margin-top:14px">' + b2('p1', '나의 기록', 'n') + (again ? b2('p2', '한 번 더', 'y') : left ? b2('p2', '남은 문제 풀기', 'y') : '') + '</div>'); $('#p1', o).onclick = function () { page(); }; var b = $('#p2', o); if (b) b.onclick = again || function () { run(Rec.me().w.slice(), title); }; }
+    var R = function () { q.fit(); }; addEventListener('resize', R); ui.set({ quiz: q, close: function () { q.dead = true; clearTimeout(q.tm); clearInterval(q.iv); removeEventListener('resize', R); Rec.flush(); } });
+  }
+  MW.book = { open: page, retry: retry, unit: unit };
+})(window.MW);
