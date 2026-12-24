@@ -170,7 +170,7 @@
     [/^이렇게 나누었어요/, function (m, p) { var g = p.vis.split('class="vgroup wide"').slice(1).map(pics); return function (c) { var k = c.t.split(/[과와] /); return [0, 1].every(function (i) { return g[i].every(function (e) { return (GROUP[k[i]] || '').indexOf(e) >= 0; }); }); }; }],
     [/^가장 (많은|적은) 동물은/, function (m, p) { var a = pics(p.vis), n = p.choices.map(function (c) { return count(a, pics(c.t)[0]); }), t = m[1] === '많은' ? max(n) : min(n); return function (c) { return count(a, pics(c.t)[0]) === t; }; }],
     [/^모두 (\d+)(?:개|명|마리|대)(?:예요\.|일 때,) 표의 □/, function (m, p) { var v = table(p.vis).v; return count(v, null) === 1 && text(p.vis).indexOf('모두 ' + m[1]) >= 0 ? m[1] - v.reduce(function (a, b) { return a + (b || 0); }, 0) : null; }],
-    [/^그림을 보고 표로 나타냈어요/, function (m, p) { var t = table(p.vis), a = pics(p.vis), i = t.v.indexOf(null); return t.v.every(function (v, j) { return j === i || v === count(a, NAME[t.k[j]]); }) ? count(a, NAME[t.k[i]]) : null; }],
+    [/^그림을 세어서 표의 □를/, function (m, p) { var t = table(p.vis), a = pics(p.vis), i = t.v.indexOf(null); return t.v.every(function (v, j) { return j === i || v === count(a, NAME[t.k[j]]); }) ? count(a, NAME[t.k[i]]) : null; }],
     [/^(.+?)[이가] (\d+)(개|명|마리|장), (.+?)[이가] (\d+)\3 있어요\. (.+?)[은는] (.+)보다 몇 \3 더 많을까요\?$/, function (m) { return m[1] === m[6] && m[4] === m[7] && +m[2] > +m[5] ? m[2] - m[5] : null; }],
     [/^(?:표를 보고|그래프에서) (?:(\S+)[은는] )(\S+)보다 몇 (?:마리|개|대|명) 더 많/, function (m, p) { var t = data(p), a = t.v[t.k.indexOf(m[1])] - t.v[t.k.indexOf(m[2])]; return a > 0 ? a : null; }],
     [/^표를 보고 모두 몇|^그래프에서 ●는 모두 몇/, function (m, p) { return data(p).v.reduce(function (a, b) { return a + b; }, 0); }],

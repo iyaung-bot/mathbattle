@@ -33,6 +33,7 @@
     node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지
     node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · team · all)
+    node tests/room.test.cjs         # 교실 상황: 40명 입장, 같은 이름, 끊김, 내보내기, 성 보호막, 경기 시간
 
 ## 알아 둘 점
 나의 기록은 학생이 쓰는 기기 안에만 저장됩니다(서버로 보내지 않습니다). 한 기기를 여럿이 쓰면 이름마다 따로 쌓입니다.

@@ -42,14 +42,19 @@
   MW.HostNet.prototype = {
     ups: function () { return this.L.filter(function (l) { return l.up && l.url !== 'local'; }).length; },
     msg: function (m, br) {
-      var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
+      var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (m.k === 'l') { if (h.P[id] && !h.P[id].off) { h.P[id].off = 1; h.on('players'); } return; } if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
       if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); return; }
       if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
-      p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now();
+      p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now(); if (p.off) { p.off = 0; h.on('players'); }
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
       br.pub(b + '/p/' + id, h.me(p));
     },
-    tick: function (dt) { this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0; if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
+    /* 13초 넘게 소식이 없으면 끊긴 학생으로 표시한다. 선생님 컴퓨터가 잠들었다 깨면 다시 센다 */
+    check: function () {
+      var h = this.host, now = Date.now(), slept = this.ck && now - this.ck > 5000, ch = 0; if (this.ck && now - this.ck < 1000) return; this.ck = now;
+      h.list().forEach(function (p) { if (slept) { p.seen = now; return; } if (!p.off && now - p.seen > 13000) { p.off = 1; ch = 1; } }); if (ch) h.on('players');
+    },
+    tick: function (dt) { this.check(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0; if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
     send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
     close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
   };
@@ -63,7 +68,7 @@
   MW.ClientNet.prototype = {
     connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id }); }); },
     msg: function (m, br) {
-      if (this.dead || !m) return; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); if (this.name) this.join(this.name, this.side); } if (br !== this.ch) return; this.last = Date.now();
+      if (this.dead || !m) return; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); if (this.name) this.join(this.name, this.side); } if (br !== this.ch) return; this.last = this.got = Date.now();
       if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); m.at = Date.now(); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
       if (m.k === 'who' && this.name) { this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
     },
@@ -71,6 +76,9 @@
     ev: function (a) { this.pend.push([++this.seq].concat(a)); this.flush(); },
     flush: function () { if (this.ch && this.pend.length) this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: this.pend.slice(0, 20) }); },
     beat: function () { var now = Date.now(); this.n = (this.n || 0) + 1; if (this.ch) { if (now - this.last > 9000) { this.cb({ k: 'lost' }); this.connect(); return; } if (this.pend.length) this.flush(); else if (this.n % 7 === 0) this.ch.pub(this.b + '/c', { k: this.name ? 'b' : 'w', p: this.id }); } else { var b = this.b, id = this.id; if (this.n % 3 === 1) this.L.forEach(function (l) { l.up && l.pub(b + '/c', { k: 'w', p: id }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } } },
-    close: function () { this.dead = true; clearInterval(this.iv); this.L.forEach(function (l) { l.close(); }); }
+    /* 선생님 화면에서 마지막으로 소식이 온 뒤 지난 시간(ms), 그리고 내 인터넷이 살아 있는지 */
+    quiet: function () { return this.got ? Date.now() - this.got : 0; },
+    up: function () { return this.ch ? this.ch.up : this.L.some(function (l) { return l.up && l.url !== 'local'; }); },
+    close: function () { if (this.ch && this.name) this.ch.pub(this.b + '/c', { k: 'l', p: this.id }); this.dead = true; clearInterval(this.iv); this.L.forEach(function (l) { l.close(); }); }
   };
 })(window.MW);

@@ -10,10 +10,14 @@
   /* 한 길에 우리 편이 가득 차면 새로 온 친구는 같은 편과 힘을 합쳐 더 커진다 */
   var CAP = MW.CAP = 12, TT = MW.TT = [[.15, .35], [.85, .65]], SPAWN = [.03, .97], REACH = .012;
 
+  /* 팀전 속도: 탑과 성은 아무리 많이 몰려와도 정해진 빠르기보다 빨리 닳지 않는다 (경기 시간에 대한 비율). 성은 2/3, 1/3이 될 때 보호막이 켜져 막을 시간을 준다 */
+  var PACE = MW.PACE = { tower: .1, castle: .4, guard: .03, push: .24, hurt: .5, rush: .5 };
+
   function Sim(o) {
     o = o || {}; this.max = o.castle ? [o.castle[0], o.castle[1]] : [1200, 1200]; this.hp = this.max.slice(); this.tm = o.tower ? [o.tower[0], o.tower[1]] : [600, 600];
     this.tw = [0, 1].map(function (s) { return [0, 1, 2].map(function () { return [this.tm[s], this.tm[s]]; }, this); }, this);   /* tw[편][길][0=안쪽,1=바깥] */
     this.guard = o.guard || 1; this.u = []; this.id = o.id || 1; this.t = 0; this.lv = [1, 1]; this.ul = [0, 0]; this.dmg = {}; this.tc = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.cc = [0, 0]; this.sh = [0, 1].map(function () { return [[0, 0], [0, 0], [0, 0]]; }); this.ev = []; this.fx = []; this.fid = o.fid || 0; this.met = []; this.rush = 1;
+    this.pace = o.pace || 0; this.gd = [0, 0]; this.gn = [0, 0]; this.bk = [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]];
   }
   Sim.prototype = {
     laneN: function (s, l) { var n = 0; for (var i = 0; i < this.u.length; i++) if (this.u[i].s === s && this.u[i].l === l) n++; return n; },
@@ -34,10 +38,16 @@
     },
     /* rush: 돌격 시간에는 탑과 성이 약해져서 승부가 난다 */
     build: function (a, foe, l, k, v) {
-      v *= this.rush;
+      v *= this.rush; if (this.pace && a) { var B = this.bk[foe], z = k < 0 ? 6 : l * 2 + k; if (k < 0 && (this.gd[foe] > 0 || this.open(foe) < 2)) return; v = Math.min(v, B[z]); B[z] -= v; }
       if (k < 0) this.hp[foe] = Math.max(0, this.hp[foe] - (v *= this.open(foe) >= 2 ? 1 : 0)); else { var t = this.tw[foe][l]; t[k] = Math.max(0, t[k] - v); if (t[k] === 0) this.ev.push(['tower', foe, l, k, a ? a.n : '']); }
-      if (a && a.o) this.dmg[a.o] = (this.dmg[a.o] || 0) + v;
+      if (a && a.o) this.dmg[a.o] = (this.dmg[a.o] || 0) + v; if (k < 0 && this.pace && this.gn[foe] < 2) { var line = this.max[foe] * (2 - this.gn[foe]) / 3; if (this.hp[foe] <= line) this.shield(foe, line); }
     },
+    /* 성이 위험하면 보호막이 켜지고, 성 앞에 몰린 적을 밀어낸다 */
+    shield: function (s, line) {
+      this.hp[s] = line; this.gn[s]++; this.gd[s] = Math.max(8, Math.min(25, this.pace * PACE.guard)); this.ev.push(['guard', s]);
+      this.u.forEach(function (b) { if (b.s === s || (s ? 1 - b.x : b.x) > .32) return; b.x += (s ? -1 : 1) * PACE.push; b.stun = Math.max(b.stun, 1.6); if (!b.d.boss) b.hp *= PACE.hurt; });
+    },
+    fill: function (dt) { for (var s = 0; s < 2; s++) { this.gd[s] = Math.max(0, this.gd[s] - dt); for (var i = 0; i < 7; i++) { var r = (i < 6 ? this.tm[s] / PACE.tower : this.max[s] / PACE.castle) / this.pace * (1 + (this.rush - 1) * PACE.rush); this.bk[s][i] = Math.min(r * 1.5, this.bk[s][i] + r * dt); } } },
     /* 스킬을 떨어뜨릴 곳: 이 길에서 반지름 r 안에 상대가 가장 많이(별값으로) 모인 자리 */
     aim: function (side, l, r) { var us = this.u.filter(function (x) { return x.s !== side && x.l === l && x.hp > 0; }), best = null, bv = 0; us.forEach(function (c) { var v = 0, m = 0; us.forEach(function (x) { if (Math.abs(x.x - c.x) <= r) { var w = (x.d.cost || 150) * x.k * (.3 + .7 * x.hp / x.mx); v += w; m += w * x.x; } }); if (v > bv) { bv = v; best = m / v; } }); return best; },
     zap: function (b, v, o) { v = Math.min(b.hp, v * (1 + .5 * (Math.min(9, b.k) - 1)) * (1 - b.d.armor)); b.hp -= v; if (o) this.dmg[o] = (this.dmg[o] || 0) + v; },
@@ -58,7 +68,7 @@
     /* 성 40점 + 탑 6개 × 10점 */
     score: function (s) { var v = this.hp[s] / this.max[s] * 40, m = this.tm[s]; this.tw[s].forEach(function (t) { v += (t[0] + t[1]) / m * 10; }); return v; },
     step: function (dt) {
-      this.t += dt; if (this.met.length) this.meteors(); var us = this.u, n = us.length, i, j, a, b, s, l, k, self = this;
+      this.t += dt; if (this.pace) this.fill(dt); if (this.met.length) this.meteors(); var us = this.u, n = us.length, i, j, a, b, s, l, k, self = this;
       this.odd = !this.odd;   /* 누가 먼저 움직이는지 번갈아: 어느 편도 유리하지 않게 */
       for (var z = 0; z < n; z++) {
         i = this.odd ? z : n - 1 - z; a = us[i]; if (a.hp <= 0) continue; var d = a.d, dir = a.s ? -1 : 1; a.cd -= dt; if (a.slow > 0) a.slow -= dt; if (a.ice > 0) a.ice -= dt;
