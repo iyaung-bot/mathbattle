@@ -166,16 +166,14 @@
     g2_2_06: ['반복되는 규칙', '수 배열의 규칙', '덧셈표·곱셈표의 규칙', '규칙에 맞지 않는 수 찾기']
   };
   var UNIT_MAP = {}, LESSONS = {}, LESSON_MAP = {};
-  UNITS.forEach(function (u) {
-    UNIT_MAP[u.id] = u;
-    var names = LESSON_NAMES[u.id] || [];
-    u.lessons = names.map(function (name, i) {
-      var les = { id: u.id + '#' + i, idx: i, unit: u.id, name: name };
-      LESSONS[u.id] = LESSONS[u.id] || []; LESSONS[u.id].push(les); LESSON_MAP[les.id] = les;
-      return les;
-    });
-  });
-  var SEM_NAMES = { '1-1': '1학년 1학기', '1-2': '1학년 2학기', '2-1': '2학년 1학기', '2-2': '2학년 2학기' };
+  var SEM_NAMES = {};
+  function link(u, names) {
+    UNIT_MAP[u.id] = u; SEM_NAMES[u.grade + '-' + u.sem] = u.grade + '학년 ' + u.sem + '학기'; LESSONS[u.id] = [];
+    u.lessons = names.map(function (name, i) { var les = { id: u.id + '#' + i, idx: i, unit: u.id, name: name }; LESSONS[u.id].push(les); LESSON_MAP[les.id] = les; return les; });
+  }
+  UNITS.forEach(function (u) { link(u, LESSON_NAMES[u.id] || []); });
+  /* 3~6학년 단원은 문제은행을 열 때 들어온다 */
+  function addUnit(u, names) { if (!UNIT_MAP[u.id]) { UNITS.push(u); link(u, names); } }
 
   // 선택 키 해석: 'g2_1_03' → 단원 전체, 'g2_1_03#1' → 1번 차시
   function parseSelKey(key) {
@@ -214,5 +212,5 @@
   var MAP_MAP = {}; MAPS.forEach(function (m) { MAP_MAP[m.id] = m; });
   function mapInfo(id) { return MAP_MAP[id] || MAP_MAP.adventure; }
 
-  global.MWData = { CHARS: CHARS, BOSS: BOSS, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, SKILLS: SKILLS, SKILL_ORDER: SKILL_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
+  global.MWData = { addUnit: addUnit, CHARS: CHARS, BOSS: BOSS, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, SKILLS: SKILLS, SKILL_ORDER: SKILL_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
 })(typeof window !== 'undefined' ? window : globalThis);
