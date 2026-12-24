@@ -15,7 +15,7 @@
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
 | 3D 화면·미니맵 / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
 | 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py fantasy snow` |
-| 카드 그림 | `node tools/portraits.cjs` |
+| 캐릭터·무기 그림 | `characters/`의 그림을 바꾼 뒤 `tools/model/`에서 `python3 cut.py` → `tex.py` → `pack.py` → `cards.py` |
 
 ## 검사
     node tests/quiz.test.cjs 200     # 문제 정답 검산
@@ -25,4 +25,4 @@
 
 ## 알아 둘 점
 학생 연결은 공개 MQTT 중계 서버를 씁니다. 실명 대신 번호나 별명을 쓰세요.
-지금 캐릭터 3D 모델(`assets/models.bin`)은 임시이며 새 모델로 바꿀 예정입니다.
+캐릭터 3D 모델(`assets/models.bin`)은 `characters/`의 앞·뒤·옆 그림으로 만든 것입니다. 캐릭터마다 맞춘 값은 `tools/model/fuse.py`의 `P`에 있습니다.

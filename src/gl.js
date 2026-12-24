@@ -15,7 +15,7 @@ var MWGL = (function () {
     'vec3 R=reflect(-uV,N);float rl=max(dot(R,L),0.);float sp=pow(rl,mix(8.,90.,gl))*mix(.05,.85,gl*gl);float win=smoothstep(.93,.965,rl)*gl*gl*.55;float fr=pow(1.-nv,3.);' +
     'if(vM==1){float y=R.y*.5+.5;vec3 env=mix(vec3(.22,.12,.05),vec3(1.25,1.1,.85),smoothstep(.25,.95,y))+vec3(.9)*smoothstep(.9,.97,rl);col=b*env*ao*1.25+b*d*.35;}' +
     'else if(vM==2){col+=b*vec3(1.1,.75,.4)*(fr*.9+.22)*ao;col+=(sp*.8+win*1.2)*vec3(1.,.97,.9);}' +
-    'else if(vM==3){col=b*1.35+vec3(.25,.12,.02)*(1.-nv);}else if(vM==4){col*=.98;col+=b*fr*.3;}' +
+    'else if(vM==3){col=b*1.35+vec3(.25,.12,.02)*(1.-nv);}else if(vM==4){col*=.98;col+=b*fr*.3;}else if(vM==5){float h=dot(N,L)*.5+.5;col=b*mix(vec3(.8,.8,.9),vec3(1.16,1.12,1.04),h*h*(3.-2.*h))+b*fr*.35;}' +
     'else{col+=(sp+win)*vec3(1.);col+=mix(vec3(.55,.65,.85),b,.45)*fr*.45*ao;}' +
     'col=mix(col,pow(t.rgb/max(t.a,.01),vec3(2.2)),e);col=mix(col,uF.rgb,uF.a);col=col/(1.+max(max(col.r,max(col.g,col.b))-1.,0.)*.6);o=vec4(pow(min(col,vec3(1.)),vec3(1./2.2)),1.);}';
   var VS2 = '#version 300 es\nprecision highp float;layout(location=0)in vec3 p;layout(location=1)in vec2 uv;layout(location=2)in vec4 c;uniform mat4 uVP;out vec2 u;out vec4 v;void main(){gl_Position=uVP*vec4(p,1.);u=uv;v=c;}';
@@ -132,10 +132,10 @@ var MWGL = (function () {
       },
       /* o: {x,z,y,s(크기),yaw,lod,pose(뼈),flash,line:[r,g,b],lw(px)} */
       unit: function (name, o) {
-        var m = models[name]; if (!m) return; m = m[Math.min(o.lod || 0, m.length - 1)]; var c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = o.s || 1, sq = o.sq || 1, kx = k / Math.sqrt(sq), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l);
+        var m = models[name]; if (!m) return; m = m[Math.min(o.lod || 0, m.length - 1)]; var c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = (o.s || 1) * (SZ[name] || 1), sq = o.sq || 1, kx = k / Math.sqrt(sq), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l);
         /* 크기 → 뒤로 눕기(lean) → 방향 → 자리 */
         gl.uniform4fv(U1.uM, [c * kx * mx, s * sl * k * sq, s * cl * kx, o.x || 0, 0, cl * k * sq, -sl * kx, o.y || 0, -s * kx * mx, c * sl * k * sq, c * cl * kx, o.z || 0]);
-        gl.uniform4fv(U1.uB, o.pose || rest); gl.uniform1f(U1.uGl, name === 'robot' ? 1 : 0);
+        gl.uniform4fv(U1.uB, o.pose || rest); gl.uniform1f(U1.uGl, 0);
         var f = o.flash || 0; gl.uniform4f(U1.uF, o.fc ? o.fc[0] : 1, o.fc ? o.fc[1] : 1, o.fc ? o.fc[2] : 1, f); gl.bindVertexArray(m.va);
         gl.uniform3f(U1.uO, 0, aspect, 0); gl.cullFace(mx < 0 ? gl.FRONT : gl.BACK); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
         if (o.line) { gl.uniform3f(U1.uO, 0, aspect, o.lw * 2 / H); gl.uniform4f(U1.uL, o.line[0], o.line[1], o.line[2], 1); gl.cullFace(mx < 0 ? gl.BACK : gl.FRONT); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
@@ -157,6 +157,8 @@ var MWGL = (function () {
 
   /* ── 움직임 ─────────────────────────────────────────────── */
   var NECK = [0, 1.02, 0], TAILP = [0, .5, -.3], tmp = new Float32Array(12);
+  var SZ = { bear: .979, squirrel: .941, cat: .941, dino: .968, slime: .853, robot: .899, penguin: 1.014, bunny: 1.012, kid: 1.037, chick: .961 };   /* 캐릭터별 크기 맞춤 */
+  var FLIP = { kid: 1, bunny: 1, robot: 1 };   /* 무기가 잘 보이도록 반대쪽을 보여 주는 캐릭터 */
   var TWO = { cat: 1, penguin: 1, dino: 1, kid: 1, bunny: 1 };   /* 두 손이 함께 움직이는 캐릭터 */
   /* st: {t(초), walk(0~1), atk(0~1 진행, -1=없음), happy, hit} → 뼈 7개 행렬 */
   function pose(name, st, out) {
@@ -181,5 +183,5 @@ var MWGL = (function () {
     out.set(pivot([-.2, .4, 0], lg[0], 0, 0, 0, Math.max(0, -Math.cos(ph)) * .08 * w + bt[1] * h, 0), 48); out.set(pivot([.2, .4, 0], lh[0], 0, 0, 0, Math.max(0, Math.cos(ph)) * .08 * w + bt[1] * h, 0), 60);
     return out;
   }
-  return { create: create, pose: pose, rgba: rgba };
+  return { create: create, pose: pose, rgba: rgba, FLIP: FLIP };
 })();
