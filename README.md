@@ -20,6 +20,7 @@
 | 우리 반 보스전 | `src/host.js`의 `raid`·`hit` |
 | 색을 뒤집는 확장 기능 막기 | `src/guard.js` (새 화면을 만들 때 글자색을 태그에 직접 쓰지 말고 클래스로 써야 합니다) |
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
+| 자동 중계: 큰 화면 카메라와 한 줄 해설 | `src/cast.js` |
 | 3D 화면·미니맵(선생님 전장 화면) / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
 | 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py fantasy snow` |
 | 캐릭터·무기 그림 | `characters/`의 그림을 바꾼 뒤 `tools/model/`에서 `python3 cut.py` → `tex.py` → `pack.py` → `cards.py` |
@@ -33,6 +34,7 @@
     node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지
     node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · team · all)
+    node tests/cast.test.cjs         # 자동 중계: 비추는 곳, 해설 글, 화면이 바뀌는 빠르기
     node tests/room.test.cjs         # 교실 상황: 40명 입장, 같은 이름, 끊김, 내보내기, 성 보호막, 경기 시간
 
 ## 알아 둘 점
