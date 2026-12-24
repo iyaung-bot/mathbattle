@@ -1,7 +1,7 @@
 # 배틀수학
 
 초등 1~6학년 수학 문제를 풀어 별을 모으고, 캐릭터를 **위 · 중앙 · 아래** 길로 보내 상대 성을 무너뜨리는 교실용 게임입니다.
-`index.html` 한 파일로 돌아갑니다. GitHub Pages 같은 곳에 올리면 학생이 QR로 들어올 수 있습니다.
+`index.html` 한 파일로 돌아갑니다. 선생님 큰 화면에서만 쓰는 자세한 성과 땅은 `big/` 폴더에 따로 있으니 함께 올려 주세요(없어도 가벼운 그림으로 돌아갑니다). GitHub Pages 같은 곳에 올리면 학생이 QR로 들어올 수 있습니다.
 
 ## 고치는 법
 `index.html`은 직접 고치지 말고 `src/`를 고친 뒤 다시 묶습니다.
@@ -22,7 +22,9 @@
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
 | 자동 중계: 큰 화면 카메라와 한 줄 해설 | `src/cast.js` |
 | 3D 화면·미니맵(선생님 전장 화면) / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
-| 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py fantasy snow` |
+| 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py` 뒤에 `lite`(학생용) · `big`(선생님용) · `fantasy` · `snow`(땅 그림) · `shade`(그림자)를 하나씩 붙여 돌립니다. 탑 자리를 옮기면 `world.py`의 `height`도 고칩니다 |
+| 성 1~3단계·무너진 성·탑·다리 | 선생님이 3D 빌드로 만든 모양(`tools/model/castle_src.npz`)을 `tools/model/castle.py`가 두 벌로 빚습니다. 성이 자라는 레벨은 `src/view.js`의 `castleStage` |
+| 깃발 마크 20가지 | `src/mark.js` |
 | 캐릭터·무기 그림 | `characters/`의 그림을 바꾼 뒤 `tools/model/`에서 `python3 cut.py` → `tex.py` → `pack.py` → `cards.py` |
 
 ## 검사
@@ -35,6 +37,7 @@
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지
     node tests/battle.test.cjs solo  # 전투 균형 (solo · coop · team · all)
     node tests/cast.test.cjs         # 자동 중계: 비추는 곳, 해설 글, 화면이 바뀌는 빠르기
+    node tests/marks.test.cjs        # 깃발 마크, 자라는 성, 선생님용 자세한 그림 파일
     node tests/room.test.cjs         # 교실 상황: 40명 입장, 같은 이름, 끊김, 내보내기, 성 보호막, 경기 시간
 
 ## 알아 둘 점

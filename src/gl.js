@@ -37,6 +37,9 @@ var MWGL = (function () {
     for (var r = 0; r < 3; r++) { m[r * 4 + 1] *= s; m[r * 4 + 3] = p[r] + [tx || 0, ty || 0, tz || 0][r] - (m[r * 4] * p[0] + m[r * 4 + 1] * p[1] + m[r * 4 + 2] * p[2]); }
     return m;
   }
+  /* 카메라는 늘 남쪽 위에서 내려다본다. 어느 각도에서도 등지고 있는 면은 미리 뺀다 */
+  var DIR = []; [12, 30, 50, 70, 88].forEach(function (p) { [0, -.5, .5].forEach(function (x) { DIR.push([x, Math.sin(p * Math.PI / 180), Math.cos(p * Math.PI / 180)]); }); });
+  function faces2(x, y, z) { for (var i = 0; i < 15; i++) { var d = DIR[i]; if (d[0] * x + d[1] * y + d[2] * z > 0) return true; } return false; }
   function create(canvas, bin, faces, opt) {
     opt = opt || {}; var gl;
     try { gl = canvas.getContext('webgl2', { alpha: !!opt.alpha, antialias: opt.aa !== false, premultipliedAlpha: true, preserveDrawingBuffer: !!opt.keep, powerPreference: 'high-performance' }); } catch (e) { }
@@ -66,9 +69,9 @@ var MWGL = (function () {
       gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0); gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 12); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 24, 20); gl.bindVertexArray(null);
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     }
-    var sees = null, P3, U3, P4, U4, world = {}, worldBin, groundImg, themeName, gtex, wq, cw = 1, chh = 1;
+    var sees = null, P3, U3, P4, U4, world = {}, worldBin, groundImg, themeName, gtex, wq, cw = 1, chh = 1, junk = [];
     function vao(bin, off, nv, io, ni, ib2) {
-      var va = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, bin.subarray(off, off + nv * 24), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (ib2 || bin).subarray(io, io + ni * 2), gl.STATIC_DRAW);
+      var va = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer(); gl.bindVertexArray(va); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, bin.subarray(off, off + nv * 24), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, (ib2 || bin).subarray(io, io + ni * 2), gl.STATIC_DRAW); junk.push(va, vb, ib);
       [[0, 3, gl.SHORT, false, 0], [2, 3, gl.BYTE, true, 8], [3, 1, gl.UNSIGNED_BYTE, true, 11], [4, 4, gl.UNSIGNED_BYTE, true, 12]].forEach(function (a) { gl.enableVertexAttribArray(a[0]); gl.vertexAttribPointer(a[0], a[1], a[2], a[3], 24, a[4]); }); return { va: va, n: ni };
     }
     /* 소품은 한 번씩만 저장되어 있다. 배치표대로 심어 한 덩어리로 합친다. */
@@ -77,7 +80,7 @@ var MWGL = (function () {
       list = list.slice().sort(function (a, b) { return a[1] - b[1]; });   /* 왼쪽부터 묶어 두면 안 보이는 묶음은 그리지 않아도 된다 */
       list.forEach(function (p) { var m = meta['p' + p[0]][0][0]; if (cur.nv + m[1] > 14000) open(); cur.l.push([p, m, cur.nv, cur.ni, meta['p' + p[0]][1]]); cur.nv += m[1]; cur.ni += m[3]; });
       return { s: SC, c: parts.map(function (q) {
-        var buf = new ArrayBuffer(q.nv * 24), dv = new DataView(buf), u = new Uint8Array(buf), ix = new Uint16Array(q.ni), src = new DataView(worldBin.buffer, worldBin.byteOffset);
+        var buf = new ArrayBuffer(q.nv * 24), dv = new DataView(buf), u = new Uint8Array(buf), ix = new Uint16Array(q.ni), nx3 = 0, src = new DataView(worldBin.buffer, worldBin.byteOffset);
         q.l.forEach(function (e) {
           var p = e[0], m = e[1], a = p[4] * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), k = p[5] / e[4] * SC, o = base + m[0], w = e[2] * 24, sh = .45 + .55 * Math.min(1, p[7] * 1.25), tm = p[8] ? (p[8] === 1 ? [.18, .49, .94] : [.94, .25, .24]) : null;
           for (var i = 0; i < m[1]; i++, o += 24, w += 24) {
@@ -85,20 +88,24 @@ var MWGL = (function () {
             dv.setInt8(w + 8, c * nx + s * nz); dv.setInt8(w + 9, src.getInt8(o + 9)); dv.setInt8(w + 10, -s * nx + c * nz); u[w + 11] = src.getUint8(o + 11) * sh; var mt = src.getUint8(o + 15), t = tm && (mt >> 5) === 5;
             for (var j = 0; j < 3; j++) u[w + 12 + j] = Math.min(255, src.getUint8(o + 12 + j) * p[6] * (t ? tm[j] : 1)); u[w + 15] = t ? mt & 31 : mt; u[w + 22] = 255;
           }
-          o = base + m[2]; for (i = 0; i < m[3]; i++) ix[e[3] + i] = src.getUint16(o + i * 2, true) + e[2];
-        }); var V0 = vao(u, 0, q.nv, 0, q.ni, new Uint8Array(ix.buffer)); V0.x0 = q.l[0][0][1] - 3; V0.x1 = q.l[q.l.length - 1][0][1] + 3; return V0;
+          o = base + m[2]; for (i = 0; i < m[3]; i += 3) {
+            var i0 = src.getUint16(o + i * 2, true) + e[2], i1 = src.getUint16(o + i * 2 + 2, true) + e[2], i2 = src.getUint16(o + i * 2 + 4, true) + e[2], x0 = dv.getInt16(i0 * 24, true), y0 = dv.getInt16(i0 * 24 + 2, true), z0 = dv.getInt16(i0 * 24 + 4, true), ax = dv.getInt16(i1 * 24, true) - x0, ay = dv.getInt16(i1 * 24 + 2, true) - y0, az = dv.getInt16(i1 * 24 + 4, true) - z0, bx = dv.getInt16(i2 * 24, true) - x0, by = dv.getInt16(i2 * 24 + 2, true) - y0, bz = dv.getInt16(i2 * 24 + 4, true) - z0;
+            if (faces2(ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx)) { ix[nx3++] = i0; ix[nx3++] = i1; ix[nx3++] = i2; }
+          }
+        }); var V0 = vao(u, 0, q.nv, 0, nx3, new Uint8Array(ix.buffer)); V0.x0 = q.l[0][0][1] - 3; V0.x1 = q.l[q.l.length - 1][0][1] + 3; return V0;
       }) };
     }
     function initWorld() {
-      P3 = prog(VS3, FS3); U3 = locs(P3, ['uVP', 'uSc', 'uP', 'uQ', 'uT', 'uV', 'uTm', 'uFog', 'uF']); P4 = prog(VS4, FS4); U4 = locs(P4, ['uVP', 'uTime', 'uSnow']); gtex = texture(groundImg, true); var x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4);
+      junk.forEach(function (b) { if (b instanceof WebGLVertexArrayObject) gl.deleteVertexArray(b); else if (b instanceof WebGLTexture) gl.deleteTexture(b); else gl.deleteBuffer(b); }); junk = [];
+      if (!P3) { P3 = prog(VS3, FS3); U3 = locs(P3, ['uVP', 'uSc', 'uP', 'uQ', 'uT', 'uV', 'uTm', 'uFog', 'uF']); P4 = prog(VS4, FS4); U4 = locs(P4, ['uVP', 'uTime', 'uSnow']); } gtex = texture(groundImg, true); junk.push(gtex); var x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4);
       var dv = new DataView(worldBin.buffer, worldBin.byteOffset, worldBin.byteLength), hl = dv.getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(worldBin.subarray(4, 4 + hl))), base = 4 + hl; world = {};
       var place = meta.place; delete meta.place; Object.keys(meta).forEach(function (k) { if (/^p\d/.test(k)) return; world[k] = { s: meta[k][1], c: meta[k][0].map(function (c) { return vao(worldBin, base + c[0], c[1], base + c[2], c[3]); }) }; });
-      if (place[themeName]) world.props = merge(meta, base, place[themeName]);
-      wq = gl.createVertexArray(); gl.bindVertexArray(wq); var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-5.4, -33, 5.4, -33, -5.4, 25, 5.4, 25]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
+      if (place[themeName]) { world.props = merge(meta, base, place[themeName]); R.flags = place[themeName].filter(function (p) { return p[8]; }).map(function (p) { return [p[8] - 1, p[1], p[2], p[3], p[5]]; }); }
+      gl.bindVertexArray(null); if (wq && gl.isVertexArray(wq)) return; wq = gl.createVertexArray(); gl.bindVertexArray(wq); var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-5.4, -33, 5.4, -33, -5.4, 25, 5.4, 25]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     }
     init();
     canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; });
-    canvas.addEventListener('webglcontextrestored', function () { models = {}; init(); if (worldBin) initWorld(); dead = false; if (R.onrestore) R.onrestore(); });
+    canvas.addEventListener('webglcontextrestored', function () { models = {}; init(); junk = []; P3 = wq = null; if (worldBin) initWorld(); dead = false; if (R.onrestore) R.onrestore(); });
     var VP = new Float32Array(16), aspect = 1, V = [0, .7, .7], H = 1;
     var R = {
       gl: gl, texture: texture, dead: function () { return dead; },
@@ -147,6 +154,11 @@ var MWGL = (function () {
       floor: function (x, y, z, hw, hd, uv, rgba) { this.quad4([x - hw, y, z - hd, x + hw, y, z - hd, x + hw, y, z + hd, x - hw, y, z + hd], uv, rgba); },
       /* 화면을 바라보는 그림: 가운데 (x,y,z), 반너비·반높이(세계 단위), 회전 */
       board: function (x, y, z, hw, hh, uv, rgba, ang) { var c = Math.cos(ang || 0), s = Math.sin(ang || 0), uy = V[2], uz = -V[1], a = [], i; for (i = 0; i < 4; i++) { var px = BX[i] * hw, py = BY[i] * hh, u = px * c - py * s, v = px * s + py * c; a.push(x + u, y + v * uy, z + v * uz); } this.quad4(a, uv, rgba); },
+      /* 펄럭이는 깃발: (x,y,z)=깃대에 묶인 위쪽 끝, d=날리는 쪽(1 오른쪽, -1 왼쪽) */
+      cloth: function (x, y, z, w, h, d, uv, t) {
+        var n = 9, i, X = [], Z = [], Y = [], o = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; for (i = 0; i <= n; i++) { var u = i / n, a = u * 5.6 - t * 5; X.push(x + d * w * u * .97); Z.push(z + Math.sin(a) * .1 * w * u); Y.push(y - .05 * w * u * u + Math.cos(a) * .025 * w * u); }
+        for (i = 0; i < n; i++) { var s = .87 + .17 * Math.cos((i + .5) / n * 5.6 - t * 5) * Math.min(1, i / 3), k = Math.min(1, s), a0 = uv[0] + (uv[2] - uv[0]) * i / n, a1 = uv[0] + (uv[2] - uv[0]) * (i + 1) / n; o[0] = X[i]; o[1] = Y[i]; o[2] = Z[i]; o[3] = X[i + 1]; o[4] = Y[i + 1]; o[5] = Z[i + 1]; o[6] = X[i + 1]; o[7] = Y[i + 1] - h; o[8] = Z[i + 1]; o[9] = X[i]; o[10] = Y[i] - h; o[11] = Z[i]; this.quad4(o, [a0, uv[1], a1, uv[3]], rgba(k, k, k, 1)); }
+      },
       flush: function () { if (!nq) return; gl.bindVertexArray(qa); gl.bindBuffer(gl.ARRAY_BUFFER, qv); gl.bufferSubData(gl.ARRAY_BUFFER, 0, QF.subarray(0, nq * 24)); gl.drawElements(gl.TRIANGLES, nq * 6, gl.UNSIGNED_SHORT, 0); nq = 0; gl.bindVertexArray(null); },
       done: function () { gl.depthMask(true); gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); }
     };
