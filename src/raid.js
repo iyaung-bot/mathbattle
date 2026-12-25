@@ -12,9 +12,9 @@
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
   function row(j) { return (j % 2 ? 1 : -1) * Math.ceil(j / 2); }
 
-  function Raid(host, keys, w) {
+  function Raid(host, keys, w, old) {
     this.h = host; this.k = keys; this.w = w; this.mx = this.hp = 1; this.r = 0; this.ph = 0; this.t = C.ready; this.no = 1; this.u = []; this.id = 10; this.d = {}; this.s = {}; this.got = {}; this.b = 0; this.bt = 0; this.bg = 0; this.cnt = 0; this.goal = 1; this.big = [0, 0]; this.stun = 0; this.B = 0; this.n = 0; this.sd = {};
-    this.heroes();
+    if (old) { var self = this; Object.keys(old).forEach(function (k) { if (k !== 'h') self[k] = old[k]; }); return; } this.heroes();
   }
   Raid.prototype = {
     per: function () { return clamp(Math.floor(84 / Math.max(1, this.h.live().length)), 1, 10); },
@@ -27,7 +27,13 @@
         l.forEach(function (a) { if (!b || (b.hero && !a.hero) || b.hero === a.hero && ((a.t === t) > (b.t === t) || (a.t === t) === (b.t === t) && a.c < b.c)) b = a; });
         b.c += c; b.pw += c * RA[t][0]; b.hp += hp; b.mx += hp; if (!b.hero && U[t].cost > U[b.t].cost) b.t = t; return b;
       }
-      if (all) return null; var a = { i: this.id++, t: t, o: p.id, n: hero ? p.n : '', hero: hero ? 1 : 0, c: c, pw: c * RA[t][0], hp: hp, mx: hp, x: -17.5, z: .4, a: 0, m: 0, g: 0, cd: .3 + Math.random() * .8 }; this.u.push(a);
+      /* 전장이 가득 차도 대표 캐릭터는 꼭 선다: 내 병사 하나가 대표가 되고, 병사가 없으면 병사가 가장 많은 친구의 둘을 합쳐 자리를 낸다 */
+      if (hero && all) {
+        l.forEach(function (a) { if (!b || a.c < b.c) b = a; }); if (b) { b.hero = 1; b.n = p.n; b.t = t; b.c += c; b.pw += c * RA[t][0]; b.hp += hp; b.mx += hp; return b; }
+        var O = {}, top = null; this.u.forEach(function (a) { if (!a.hero) { (O[a.o] = O[a.o] || []).push(a); if (!top || O[a.o].length > O[top].length) top = a.o; } });
+        var m = top ? O[top].sort(function (x, y) { return x.c - y.c; }) : [], q = m[1] || top && this.u.filter(function (a) { return a.o === top && a.hero; })[0]; if (q) { q.c += m[0].c; q.pw += m[0].pw; q.hp += m[0].hp; q.mx += m[0].mx; this.u.splice(this.u.indexOf(m[0]), 1); all = false; }
+      }
+      if (all && !hero) return null; var a = { i: this.id++, t: t, o: p.id, n: hero ? p.n : '', hero: hero ? 1 : 0, c: c, pw: c * RA[t][0], hp: hp, mx: hp, x: -17.5, z: .4, a: 0, m: 0, g: 0, cd: .3 + Math.random() * .8 }; this.u.push(a);
       if (this.fighting()) this.form(1); else this.form(0); if (this.fighting()) a.x = C.camp - 2; else a.x = a.tx - 3; a.z = a.tz; return a;
     },
     /* 줄 세우기. 진영(0)에서는 온 차례대로, 싸울 때(1)는 튼튼한 친구가 앞, 멀리 쏘는 친구가 뒤. 마왕을 빙 둘러싼다 */
@@ -57,6 +63,8 @@
       this.h.log(s >= 1 ? '완벽 방어! 마왕이 어지러워요!' : '방패 ' + Math.floor(s * 100) + '%로 막았다!', s >= .5 ? 0 : 1); this.sweep(); this.go(4);
     },
     sweep: function () { this.u = this.u.filter(function (a) { return a.hp > 0; }); },
+    /* 선생님 컴퓨터를 새로고침해도 하던 보스전을 이어서 한다 */
+    save: function () { var o = {}, self = this; Object.keys(this).forEach(function (k) { if (k !== 'h') o[k] = self[k]; }); return o; },
     end: function (r) { if (this.r) return; this.r = r; this.h.on('raid', r); },
     step: function (dt) {
       if (this.r) return; var self = this, P = 0, K = 1, sp = this.ph === 2 || this.ph === 4 ? 6.4 : 7.5; this.t -= dt; this.stun = Math.max(0, this.stun - dt);

@@ -85,7 +85,7 @@
       v.u.forEach(function (n) {
         seen[n.i] = 1; var a = self.u[n.i];
         if (!a) { a = self.u[n.i] = { i: n.i, t: n.t, s: n.s, l: n.l, x: n.x, vx: 0, h: n.h, a: n.a, age: first ? 9 : 0, atk: -1, fl: 0, hit: 0, w: 0, pose: new Float32Array(84), ph: (n.i * 1.7) % 6, k: n.k, ks: 1, z: n.y, tz: n.y }; if (!first) { self.gone(n.s, n.t, n.l); self.puff(self.pos(n.l, n.x, n.i), 6); } }
-        if (n.h < a.h - .004) { a.fl = 1; a.hit = 1; } if (n.a !== a.a) { a.a = n.a; a.atk = 0; a.shot = 0; } if (n.k > a.k + .05) { self.text(a, '합체!', '#ffe14a'); self.burst(a, 'star', 7); }
+        if (n.h < a.h - .004) { a.fl = 1; a.hit = 1; } if (n.a !== a.a) { a.a = n.a; a.atk = 0; a.shot = 0; } if (n.k > a.k + .05) { /* 보스전에서는 한꺼번에 많이 합쳐지니 글자가 겹치지 않게 가끔만 */ if (!self.raid || !(self.t - self.mgT < 1.3)) { self.mgT = self.t; self.text(a, '합체!', '#ffe14a'); } self.burst(a, 'star', self.raid ? 3 : 7); }
         a.tx = n.x; a.tz = n.y; a.tt = self.t; a.h = n.h; a.m = n.m; a.g = n.g; a.n = n.n; a.k = n.k; a.sl = n.sl; if (n.t !== a.t) a.t = n.t; if (Math.abs(a.x - n.x) > (self.raid ? .5 : .16)) a.x = n.x;
       });
       Object.keys(this.u).forEach(function (i) { if (!seen[i]) { var a = self.u[i]; self.puff(self.pos(a.l, a.x, a.i), 9); self.S.push({ k: 'star', x: a.px || 0, y: (a.py || 0) + 1.4, z: a.pz || 0, vx: 0, vy: 2.4, vz: 0, s: .4, l: .7, t: 0, c: [1, 1, 1] }); delete self.u[i]; } });
