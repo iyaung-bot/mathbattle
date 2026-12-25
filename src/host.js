@@ -3,7 +3,7 @@
   'use strict';
   var D = MW.D;
   function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 7); }
-  MW.clean = clean; MW.UPCOST = function (lv) { return 40 + lv * 40; }; MW.UPMAX = 5; MW.FIXCOST = 30; MW.RUSH = [.5, .25]; MW.WAVE = [[8, 10.5, 12.5, 12, 15.5], [10, 13, 14, 12, 14.5], 1.25];
+  MW.clean = clean; MW.UPCOST = function (lv) { return 40 + lv * 40; }; MW.UPMAX = 5; MW.FIXCOST = 30; MW.RUSH = [.5, .25]; MW.AID = [.04, .5, .03, .6]; MW.WAVE = [[8, 10.5, 12.5, 12, 15.5], [10, 13, 14, 12, 14.5], 1.25];
   function lane(l) { return l === 0 || l === 1 || l === 2 ? l : 1; }
 
   function Host(cfg, saved) {
@@ -33,8 +33,10 @@
     /* 반 대항전은 반이 곧 팀이라 섞거나 옮기지 않는다 */
     move: function (id) { var p = this.P[id]; if (p && !this.ai() && this.cfg.mode !== 'class') { p.s = 1 - p.s; p.n = this.uniq(id, p.n, p.s); this.on('players'); } },
     shuffle: function () { if (this.cfg.mode === 'class') return; var l = this.list(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } l.sort(function (a, b) { return (a.off || 0) - (b.off || 0); }).forEach(function (p, i) { p.s = i % 2; }); this.on('players'); },
-    /* 사람이 적거나 밀리는 편은 별을 조금 더 받아요. 반 대항전은 반마다 실력이 달라서 2점만 밀려도 조금씩, 많이 밀릴수록 더 받는다 (최대 1.8배) */
-    fair: function (s) { if (this.ai()) return 1; var d = this.sim.score(1 - s) - this.sim.score(s), up = this.cfg.mode === 'class' ? 1 + Math.min(.8, Math.max(0, d - 2) * .08) : d > 18 ? 1.35 : 1, a = this.live(s).length || 1, b = this.live(1 - s).length || 1; return up * Math.min(1.6, Math.max(1, b / a)); },
+    /* 사람이 적거나 밀리는 편은 별을 조금 더 받아요. 반 대항전은 반마다 실력이 달라서 2점만 밀려도 조금씩, 많이 밀릴수록 더 받는다 */
+    fair: function (s) { if (this.ai()) return 1; var d = this.sim.score(1 - s) - this.sim.score(s), up = this.cfg.mode === 'class' ? 1 + Math.min(MW.AID[1], Math.max(0, d - 2) * MW.AID[0]) : d > 18 ? 1.35 : 1, a = this.live(s).length || 1, b = this.live(1 - s).length || 1; return up * Math.min(1.6, Math.max(1, b / a)); },
+    /* 어려운 문제는 별이 넉넉해서 별만으로는 도움이 안 된다. 반 대항전에서 밀리는 반은 새로 출격하는 친구의 힘도 세진다 */
+    aid: function (s) { return this.cfg.mode === 'class' ? 1 + Math.min(MW.AID[3], Math.max(0, this.sim.score(1 - s) - this.sim.score(s) - 2) * MW.AID[2]) : 1; },
     /* 별을 많이 못 모은 학생은 조용히 조금 더 받는다 (반 가운데 학생의 65% 아래면 1.3배, 40% 아래면 1.6배) */
     boost: function (p) { var l = this.live(); if (l.length < 4 || this.cfg.min * 60 - this.left < 60) return 1; var a = l.map(function (q) { return q.got || 0; }).sort(function (x, y) { return x - y; }), m = a[Math.floor(a.length / 2)], r = m ? (p.got || 0) / m : 1; return r < .4 ? 1.6 : r < .65 ? 1.3 : 1; },
     pay: function (p, n) { n = Math.round(n * this.fair(p.s) * this.boost(p)); p.g += n; p.got = (p.got || 0) + n; },
@@ -55,7 +57,7 @@
           if (p.st % 10 === 3) this.bonus(p, 'kid', '3연속 정답', e[5]); else if (p.st % 5 === 0) this.bonus(p, 'chick', p.st + '연속 정답', e[5]);
         } else if (ok === 2) { p.ok++; p.st = 0; L[0]++; L[1]++; p.no++; this.pay(p, D.DIFF[diff].coin * .5); this.gainXp(p.s, .6); }
         else { p.no++; p.st = 0; L[1]++; p.w0 = (p.w0 || 0) + 1; } if (x === 2) { p.spT = this.sim.t; p.spN = p.ok + p.no; }
-      } else if (k === 's') { var d = MW.UNITS[e[2]]; if (!d || !d.cost || p.g < d.cost) return; p.g -= d.cost; p.sm++; p.ln[lane(e[3])]++; this.sim.add(p.s, e[2], lane(e[3]), p.id, p.n, p.lv); }
+      } else if (k === 's') { var d = MW.UNITS[e[2]]; if (!d || !d.cost || p.g < d.cost) return; p.g -= d.cost; p.sm++; p.ln[lane(e[3])]++; this.sim.add(p.s, e[2], lane(e[3]), p.id, p.n, p.lv, this.aid(p.s)); }
       else if (k === 'k') { var K = Object.prototype.hasOwnProperty.call(MW.SKILL, e[2]) ? MW.SKILL[e[2]] : null, cd = p.cd = p.cd || {}; if (!K || p.g < K.cost || (cd[K.id] || 0) > this.sim.t || !this.sim.skill(p.s, K.id, lane(e[3]), p.id)) return; p.g -= K.cost; cd[K.id] = this.sim.t + K.cd; p.skn = (p.skn || 0) + 1; this.log(p.n + '의 ' + K.name + '!', p.s); }
       else if (k === 'u') { var c = MW.UPCOST(p.lv); if (p.lv >= MW.UPMAX || p.g < c) return; p.g -= c; p.lv++; }
       else if (k === 'h') { if (p.g < MW.FIXCOST) return; var r = this.sim.repair(p.s, lane(e[2]), 170 * (1 + (this.sim.lv[p.s] - 1) * .07)); if (!r) return; p.g -= MW.FIXCOST; this.log(p.n + ' ' + (r === 3 ? '성' : MW.LANE[lane(e[2])] + ' 탑') + ' 수리!', p.s); }
@@ -76,7 +78,7 @@
     },
     raidUnits: function () { var d = this.rd, T = MW.TY, l = this.live().slice(0, 60); return [[1, T.indexOf('boss'), 4, 600, 0, Math.max(d.r === 1 ? 0 : 1, Math.round(d.hp / d.mx * 100)), d.b, 0, 0, '', 30, 0]].concat(l.map(function (p, i) { return [10 + i, T.indexOf(p.h || MWData.SHOP_ORDER[i % 11]), 1, 400, 0, 100, d.a[p.id] || 0, 0, 1, p.n, 10, 0]; })).slice(d.r === 1 ? 1 : 0); },
     /* 연속 정답 보너스 친구는 공짜라서 힘이 절반이다 (앞서가는 학생만 너무 유리해지지 않게) */
-    bonus: function (p, t, why, l) { this.sim.add(p.s, t, lane(l), p.id, p.n, p.lv, .5); this.log(p.n + ' ' + why + '! ' + MW.UNITS[t].short + ' 출격', p.s); },
+    bonus: function (p, t, why, l) { this.sim.add(p.s, t, lane(l), p.id, p.n, p.lv, .5 * this.aid(p.s)); this.log(p.n + ' ' + why + '! ' + MW.UNITS[t].short + ' 출격', p.s); },
     gainXp: function (s, v) { var n = Math.max(1, this.live(s).length), need = 9 + n * 6, lv; this.xp[s] += v / need; lv = Math.min(12, 1 + Math.floor(this.xp[s] + 1e-9)); if (lv > this.sim.lv[s]) { var big = MW.castleStage && MW.castleStage(lv) > MW.castleStage(this.sim.lv[s]); this.sim.lv[s] = lv; this.log(this.cfg.names[s] + (big ? ' 성이 자랐다! 레벨 ' : ' 레벨 ') + lv + '!', s); this.on('level', s); } this.xpp[s] = lv >= 12 ? 1 : Math.max(0, this.xp[s] - lv + 1); },
     begin: function () {
       if (this.status !== 'lobby' && this.status !== 'end' && !(this.status === 'raid' && this.rd.r)) return; var c = this.cfg, a = this.live(0).length, b = this.live(1).length, n = Math.max(1, this.ai() ? a : (a + b) / 2), m = c.min, o, st = D.coopStage(c.stage);
