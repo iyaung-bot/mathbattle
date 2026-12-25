@@ -36,17 +36,21 @@
 
   // ───── 방장 쪽 ─────
   MW.HostNet = function (host, onStat) {
-    var b = base(host.code), self = this; this.host = host; this.b = b; this.t = 0; this.it = 0; this.tvs = {}; this.st = onStat;
+    var b = base(host.code), self = this; this.host = host; this.b = b; this.t = 0; this.it = 0; this.tvs = {}; this.boss = host.tb; this.bossT = Date.now(); this.st = onStat;
     this.L = all([b + '/c'], function (m, br) { self.msg(m, br); }, function () { onStat && onStat(self.ups()); });
   };
   MW.HostNet.prototype = {
     /* 옆 반 큰 화면: 대기실에 이름을 띄울 수 있게 들어온 친구들을 보내 준다. 학생 기기에는 보내지 않는다 */
-    ros: function () { var h = this.host; return { k: 'r', p: [0, 1].map(function (s) { return h.list(s).slice(0, 80).map(function (p) { return [p.n, p.off ? 1 : 0]; }); }) }; },
+    ros: function (id) { var h = this.host; return { k: 'r', c: id && id === this.boss ? 1 : 0, ul: h.ultLeft, to: h.toLeft, w: h.tops(), p: [0, 1].map(function (s) { return h.list(s).slice(0, 80).map(function (p) { return [p.n, p.off ? 1 : 0]; }); }) }; },
+    /* 별똥별·작전 시간은 맨 먼저 연결된 옆 반 큰 화면 하나만 쓸 수 있다. 학생으로 들어온 기기는 안 된다. 그 화면이 1분 넘게 없으면 다음 화면이 이어받는다 */
+    lead: function (id) { var now = Date.now(), T = this.tvs, h = this.host; if (h.cfg.mode !== 'class' || h.P[id]) return; if (this.boss && (T[this.boss] || now - this.bossT < 60000) && !h.P[this.boss]) return; this.boss = h.tb = id; this.bossT = now; },
+    order: function (id, m) { var h = this.host, s = m.s === 0 || m.s === 1 ? m.s : -1; if (s < 0 || !this.tvs[id] || id !== this.boss || h.cfg.mode !== 'class' || h.P[id]) return; if (m.a === 'u') h.ultimate(s); else if (m.a === 't') h.timeout(s); },
     screens: function () { return Object.keys(this.tvs).length; },
     ups: function () { return this.L.filter(function (l) { return l.up && l.url !== 'local'; }).length; },
     msg: function (m, br) {
       var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (m.k === 'l') { if (h.P[id] && !h.P[id].off) { h.P[id].off = 1; h.on('players'); } return; } if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
-      if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); if (m.tv) { var nw = !this.tvs[id]; this.tvs[id] = { t: Date.now(), br: br }; br.pub(b + '/p/' + id, this.ros()); if (nw && this.st) this.st(this.ups()); } return; }
+      if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); if (m.tv) { var nw = !this.tvs[id]; this.tvs[id] = { t: Date.now(), br: br }; this.lead(id); if (id === this.boss) this.bossT = Date.now(); br.pub(b + '/p/' + id, this.ros(id)); if (nw && this.st) this.st(this.ups()); } return; }
+      if (m.k === 'o') { this.order(id, m); return; }
       if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
       p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now(); if (p.off) { p.off = 0; h.on('players'); }
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
@@ -58,7 +62,7 @@
       h.list().forEach(function (p) { if (slept) { p.seen = now; return; } if (!p.off && now - p.seen > 13000) { p.off = 1; ch = 1; } }); if (ch) h.on('players');
       var T = this.tvs, gone = 0; Object.keys(T).forEach(function (k) { if (slept) T[k].t = now; else if (now - T[k].t > 13000) { delete T[k]; gone = 1; } }); if (gone && this.st) this.st(this.ups());
     },
-    tick: function (dt) { this.check(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, r, j; if (h.status === 'lobby' && this.screens() && (j = JSON.stringify(r = this.ros())) !== this.rj) { this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, r); }); } if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
+    tick: function (dt) { this.check(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, j; if (this.screens() && (j = JSON.stringify([this.boss, this.ros()])) !== this.rj) { var self = this; this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, self.ros(k)); }); } if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
     send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
     close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
   };
@@ -66,7 +70,7 @@
   // ───── 학생·두 번째 화면 쪽 ─────
   MW.pid = function (code) { var k = 'mw3-pid-' + code, v; try { v = sessionStorage.getItem(k) || localStorage.getItem(k); } catch (e) {} if (!v) { v = ''; while (v.length < 12) v += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]; try { sessionStorage.setItem(k, v); localStorage.setItem(k, v); } catch (e) {} } return v; };
   MW.ClientNet = function (code, cb, tv) {
-    this.code = code; this.tv = tv ? 1 : undefined; this.b = base(code); this.cb = cb; this.id = MW.pid(code); this.pend = []; this.seq = 0; this.me = null; this.name = null; this.last = 0; this.dead = false; this.connect(); var self = this;
+    this.code = code; this.tv = tv ? 1 : undefined; this.b = base(code); this.cb = cb; this.id = MW.pid(tv ? 'tv' + code : code); this.pend = []; this.seq = 0; this.me = null; this.name = null; this.last = 0; this.dead = false; this.connect(); var self = this;
     this.iv = setInterval(function () { self.beat(); }, 600);
   };
   MW.ClientNet.prototype = {
@@ -78,6 +82,8 @@
     },
     join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero }); },
     ev: function (a) { this.pend.push([++this.seq].concat(a)); this.flush(); },
+    /* 옆 반 큰 화면의 별똥별(u)·작전 시간(t) */
+    order: function (a, s) { if (this.ch) this.ch.pub(this.b + '/c', { k: 'o', p: this.id, a: a, s: s }); },
     flush: function () { if (this.ch && this.pend.length) this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: this.pend.slice(0, 20) }); },
     beat: function () { var now = Date.now(); this.n = (this.n || 0) + 1; if (this.ch) { if (now - this.last > 9000) { this.cb({ k: 'lost' }); this.connect(); return; } if (this.pend.length) this.flush(); else if (this.n % 7 === 0) this.ch.pub(this.b + '/c', { k: this.name ? 'b' : 'w', p: this.id, tv: this.tv }); } else { var b = this.b, id = this.id, tv = this.tv; if (this.n % 3 === 1) this.L.forEach(function (l) { l.up && l.pub(b + '/c', { k: 'w', p: id, tv: tv }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } } },
     /* 선생님 화면에서 마지막으로 소식이 온 뒤 지난 시간(ms), 그리고 내 인터넷이 살아 있는지 */
