@@ -2,7 +2,7 @@
 const fs = require('fs'), path = require('path'), S = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'), assert = require('assert');
 globalThis.window = globalThis; const M = {}; globalThis.localStorage = { getItem: k => k in M ? M[k] : null, setItem: (k, v) => { M[k] = String(v); }, removeItem: k => { delete M[k]; } }; globalThis.addEventListener = globalThis.addEventListener || (() => {}); globalThis.document = globalThis.document || { addEventListener() {} };
 let clock = 1.8e12; Date.now = () => clock;
-for (const f of ['data', 'vis', 'fig', 'check', 'recheck', 'tips', 'quiz', 'think', 'sim', 'host', 'learn']) (0, eval)(S(f + '.js'));
+for (const f of ['data', 'vis', 'fig', 'check', 'recheck', 'tips', 'quiz', 'think', 'sim', 'raid', 'host', 'learn']) (0, eval)(S(f + '.js'));
 MWEngine.loadBank(JSON.parse(fs.readFileSync(path.join(__dirname, '../assets/bank.json'), 'utf8')));
 const D = MWData, R = MW.Rec, ok = (n, v) => { assert.ok(v, n); console.log('✓', n); }, K = u => ({ keys: [u], cap: 'high' });
 // 1. 맞춤 난이도: 잘하는 학생은 올라가고 어려워하는 학생은 내려간다
@@ -18,10 +18,8 @@ const earn = (sec, acc, quick, mode) => { R.use('찍' + Math.random()); const F 
 const avg = f => { let a = 0; for (let i = 0; i < 12; i++) a += f(); return Math.round(a / 12); }, g1 = avg(() => earn(1.2, 0, true, 'high')), g2 = avg(() => earn(8, .8, false, 'auto')); ok(`1분에 받는 별: 상에서 마구 찍기 ${g1}개, 천천히 풀기 ${g2}개`, g1 < g2 * .6);
 // 5. 기록은 넘치지 않는다
 R.use('많이'); for (let i = 0; i < 200; i++) { const F = new MW.Feed(K('g3_1_01')), p = F.next(); R.answer(p, 0, 0); } ok(`틀린 문제는 60개까지만 (${R.me().w.length})`, R.me().w.length <= 60); R.flush && R.flush(); ok(`저장 크기 ${Math.round(M['mw4-rec'].length / 1024)}KB`, M['mw4-rec'].length < 5e5);
-// 6. 보스전
-const raid = (n, acc, sec) => { const h = new MW.Host({ mode: 'coop', min: 5, stage: 1, keys: ['g3_1_01', 'g3_1_03'] }); for (let i = 0; i < n; i++) { const p = h.join('player' + i, 'b' + i, 0, 'bear'); p.nx = Math.random() * sec; if (i % 2) p.log.g3_1_03 = [1, 4]; } assert.ok(h.raid()); while (!h.rd.r) { h.tick(.1); clock += 100; if (h.rd.t > 120) continue; for (const p of h.list()) { p.nx -= .1; if (p.nx > 0) continue; p.nx = sec * (.6 + Math.random() * .8); h.event(p, [p.seq + 1, 'a', Math.random() < acc ? 1 : 0, Math.random() < .4 ? 'mid' : 'low', 'g3_1_03', 1, 0]); } } return h; };
-for (const n of [1, 6, 20, 30]) { let w = 0, t = 0; for (let i = 0; i < 20; i++) { const h = raid(n, .8, 9); if (h.rd.r === 1) { w++; t += 120 - h.rd.t; } } console.log(`  보스전 ${n}명 (9초에 한 문제, 80% 정답): 이김 ${w}/20, 평균 ${w ? Math.round(t / w) : '-'}초`); }
-{ const h = raid(20, .8, 9); ok('많이 틀린 단원으로 나온다', h.rd.k.length === 1 && h.rd.k[0] === 'g3_1_03'); ok('보스전 뒤 새 전투를 열 수 있다', (h.reset(), h.status === 'lobby')); }
+// 6. 보스전 단원 (규칙은 raid.test.cjs)
+{ const h = new MW.Host({ mode: 'coop', min: 5, stage: 1, keys: ['g3_1_01', 'g3_1_03'] }); for (let i = 0; i < 20; i++) { const p = h.join('player' + i, 'b' + i, 0, 'bear'); if (i % 2) p.log.g3_1_03 = [1, 4]; } assert.ok(h.raid()); ok('많이 틀린 단원으로 나온다', h.rd.k.length === 1 && h.rd.k[0] === 'g3_1_03'); h.rd.end(2); ok('보스전 뒤 새 전투를 열 수 있다', (h.reset(), h.status === 'lobby')); }
 // 7. 특공·복수 표시를 마음대로 붙여도 별을 더 받지 못한다
 { const h = new MW.Host({ mode: 'solo', min: 5, stage: 1, keys: ['g3_1_01'] }), p = h.join('player0', 'a', 0); h.begin(); while (h.status !== 'play') { h.tick(.1); clock += 100; } const cheat = x => { p.g = 0; p.st = 0; clock += 2000; h.event(p, [p.seq + 1, 'a', 1, 'low', 'g3_1_01', 1, x]); return p.g; }; const n0 = cheat(0); ok(`틀린 적이 없으면 복수 별도 없다 (${n0} → ${cheat(1)})`, cheat(1) === n0); }
 // 8. 틀린 문제만 풀기: 모든 단원에서, 틀렸던 문제가 그대로 먼저 나오고, 다 맞히면 목록이 비고, 다른 단원은 섞이지 않는다

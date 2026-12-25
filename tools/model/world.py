@@ -1,6 +1,7 @@
-"""입체 싸움터를 두 벌로 굽는다.  python3 world.py lite|big|fantasy|snow|shade   (다섯 가지를 따로, 함께 돌려도 된다)
+"""입체 싸움터를 두 벌로 굽는다.  python3 world.py lite|big|fantasy|snow|raid_fantasy|raid_snow|shade   (따로, 함께 돌려도 된다)
 lite → assets/world.bin (모두에게, index.html 안에)   big → assets/big_world.bin (선생님 큰 화면만 따로 받음)
-fantasy·snow → 땅 그림 ground_*.webp(가벼움)·big_*.webp(선명함)   shade → 성·탑 그림자 shade.webp"""
+fantasy·snow → 땅 그림 ground_*.webp(가벼움)·big_*.webp(선명함)   shade → 성·탑 그림자 shade.webp
+raid_* → 보스전 전용 전장(넓은 길 하나 + 마왕성 앞 광장)의 땅 그림. 소품 배치와 땅 모양은 lite·big 에 함께 들어간다"""
 import os, json, struct, sys, numpy as np, trimesh
 from castle import cad
 JOB = sys.argv[1] if len(sys.argv) > 1 else 'lite'; LITE = JOB == 'lite'
@@ -30,6 +31,24 @@ def height(x, z):
     for tz in (-14.5, 0, 14.5):   # 탑이 서는 자리는 평평하게 (자리는 src/lanes.js 의 tower 와 같다)
         for tx in (23 if tz else 21.5, 12.5): h = h*sm(2., 2.9, np.hypot(np.abs(x)-tx, z-tz+3.1))
     k = sm(.45, -.35, d); return h*(1-k) + k*-1.5
+
+def cdist(x, z): return np.minimum(np.hypot(x+CX, z), np.hypot(x-CX, z))
+def rings(): return [(*LN['t'][s][l][k], c) for s, c in ((0,'#3f86ee'),(1,'#ee5148')) for l in range(3) for k in range(2)]
+
+# ── 보스전 전장: 왼쪽 우리 진영 → 넓은 돌격로 → 오른쪽 마왕성 앞 광장 ──
+RX = (-27., 27., -27., 19.); BOSS = (9.5, .3); RW = 5.5
+def road_r(x, z): w = RW + .35*np.sin(x*.5+1) + 1.5*sm(-8, -13, x); return np.maximum(np.abs(z-.3) - w, x - 14)
+def plaza_r(x, z): return np.hypot((x-BOSS[0])*.96, z-BOSS[1]) - 8.4
+def height_r(x, z):
+    ld = np.minimum(road_r(x, z), plaza_r(x, z)); h = .12*np.sin(x*.9+z*.5)*np.sin(z*.8-x*.3) * sm(.3, 1.8, ld) + .2*sm(.1, 1., ld)
+    k = sm(5.2, 6.6, np.hypot(x-CR[0], z-CR[1])); h = h*k
+    back = sm(-16.4, -18.2, z + .5*np.sin(x*.45)); h = h + back*(1.3 + .3*np.sin(x*.6)) + sm(-21.6, -23.4, z)*(1.4 + .3*np.sin(x*.6+1))
+    side = sm(21.6, 23.2, np.abs(x))*sm(6.4, 8.2, np.abs(z)); h = h + side*(1. + .25*np.sin(z*.9))*(1-back)
+    return h - sm(12.4, 14.4, z)*.3*(1-side)
+CR = (16.2, -10.2)   # 마왕성 자리 (src/lanes.js 의 RAID 와 같다)
+def use_raid():
+    g = globals(); g['X0'], g['X1'], g['Z0'], g['Z1'] = RX; g['height'] = height_r; g['lane_d'] = lambda x, z: road_r(x, z) + LH; g['cdist'] = lambda x, z: np.minimum(plaza_r(x, z), np.hypot(x-CR[0], z-CR[1]) - 5.2) + 6.5; g['rings'] = lambda: []; g['RAID'] = True
+RAID = False
 
 # ── 도형 ──
 class M:
@@ -244,8 +263,47 @@ def place(theme):
         w.put(rk[g.integers(5)], (float(c)+s*(float(ww)-g.uniform(-.1,.6)), -.7+g.uniform(-.1,.15), z), g.uniform(0,360), g.uniform(1.1,2.1), tint=.92)
     return w
 
+def place_raid(theme):
+    w = M(); w.log = []; snow = theme == 'snow'; g = np.random.default_rng(33); H = lambda x, z: float(height(np.array([x]), np.array([z]))[0])
+    leaf = ('#5fae2f','#79c63a','#4d9a2b') if not snow else ('#7fc4c0','#a5dcd6','#e9f6fb'); pc = ('#2f8a55','#3da065','#287a4b') if not snow else ('#2c7f86','#3a969a','#2a7078')
+    tr = [tree_round(i, leaf) for i in range(4)]; pn = [pine(i, pc, snow) for i in range(3)]; rk = [rock(i, '#8f979f' if not snow else '#a9b7c8') for i in range(5)]; bs = [bush(i, '#6cbb35' if not snow else '#d8eef5') for i in range(3)]; used = []
+    def ok(x, z, r): 
+        a, b = np.array([x]), np.array([z]); return min(road_r(a, b)[0], plaza_r(a, b)[0]) > r*.8 + .15 and np.hypot(x-CR[0], z-CR[1]) > 5.6 + r and all(np.hypot(x-p, z-q) > r + s for p, q, s in used)
+    def put(o, x, z, r, ry=0, k=1., force=False, y=0, **kw):
+        if not force and not ok(x, z, r): return False
+        used.append((x, z, r)); w.put(o, (x, H(x, z)+y, z), ry, k, **kw); return True
+    B, R_ = '#2f7df0', '#f0413c'; pk, vi = '#ff7be0', '#a06bff'
+    # 우리 진영: 천막·모닥불·보급품·파란 깃발
+    for x, z in ((-15.5,-9.3),(-10.6,-8.3),(-5.6,-7.2),(-15.4,9.6),(-9.4,8.5)): put(flag(), x, z, .4, 0, 1.8, True, team=B)
+    for x, z, a, k in ((-18.4,-9.8,30,1.6),(-13.1,-9.9,-12,1.5),(-8.2,-9.3,-26,1.5),(-19.0,10.4,24,1.4)): put(tent(), x, z, 1.4, a, k, True)
+    put(campfire(), -10.7, -10.6, .7, 0, 1.3, True); put(log(), -12.0, -11.5, .6, 24, 1.2, True); put(campfire(), -16.0, -11.4, .7, 0, 1.2, True)
+    for cx, cz in ((-5.4,-9.4),(-20.8,-8.6),(-12.6,9.6)): put(crate(), cx, cz, .5, 15, 1.6, True); put(crate(), cx+1.05, cz+.3, .42, 50, 1.3, True); put(barrel(), cx-.95, cz+.2, .4, 0, 1.5, True); put(crate(), cx+.3, cz+.95, .36, 70, 1.1, True)
+    # 돌격로 양옆 등불
+    for x in (-17,-11.4,-5.8,-.6): put(lamp(), x, -6.6 - 1.3*float(sm(-8,-13,np.array(x))), .3, 0, 1.6, True); put(lamp(), x, 7.1 + 1.3*float(sm(-8,-13,np.array(x))), .3, 0, 1.5, True)
+    # 마왕의 광장: 무너진 돌문·보라 수정·빨간 깃발·담장
+    for i, a in enumerate((112,188,210,232)): r = 9.7; put(arch(i, '#a9b0b3' if not snow else '#b9c6d8'), BOSS[0]+r*np.sin(np.radians(a)), BOSS[1]+r*np.cos(np.radians(a)), .9, a, 1.55, True)
+    for x, z, k, c in ((1.6,-8.6,2.6,pk),(2.9,-9.3,1.7,vi),(7.4,-11.2,3.0,vi),(5.9,-10.6,1.9,pk),(18.6,5.6,2.9,pk),(19.8,4.7,1.8,vi),(20.4,-1.6,2.4,vi),(3.0,9.3,1.5,vi),(15.6,9.4,1.6,pk)): put(crystal(c), x, z, .8, x*37, k, True)
+    for x, z in ((2.2,-6.9),(10.6,-9.2),(18.9,1.8),(17.6,7.6),(3.4,7.7)): put(flag(), x, z, .4, 0, 2.0, True, team=R_)
+    for a in range(-10, 81, 15): x, z = BOSS[0]+10.6*np.cos(np.radians(a)), BOSS[1]+9.6*np.sin(np.radians(a)); put(wall(1.36, a+90, '#e0aaa5'), x, z, .5, 90-a, 1.5, True)
+    for x, z in ((12.2,-6.2),(17.6,-4.4)): put(campfire(), x, z, .7, 0, 1.6, True)
+    n = 0
+    for i in range(2500):   # 뒤쪽 숲
+        x, z = g.uniform(-23,23), g.uniform(-16,-8.4); k = g.uniform(1.05,1.6); n += put((pn[g.integers(3)] if g.random() < (.5 if not snow else .72) else tr[g.integers(4)]), x, z, .62*k+.05, g.uniform(0,360), k, tint=g.uniform(.93,1.07))
+        if n > 34: break
+    n = 0
+    for i in range(4000):   # 바깥 숲
+        x, z = g.uniform(-27,27), g.uniform(-27,18.5)
+        if not (z < -17 or (abs(x) > 21 and abs(z) > 8) or z > 12.6): continue
+        k = g.uniform(1.3,2.1) if z < 9 else g.uniform(.8,1.1); n += put((pn[g.integers(3)] if g.random() < (.5 if not snow else .72) else tr[g.integers(4)]), x, z, .62*k+.08, g.uniform(0,360), k, tint=g.uniform(.93,1.07))
+        if n > 84: break
+    n = 0
+    for i in range(3000):
+        x, z = g.uniform(-24,24), g.uniform(-17,14); o = rk[g.integers(5)] if g.random() < .42 else bs[g.integers(3)]; n += put(o, x, z, .4, g.uniform(0,360), g.uniform(.7,1.5), y=-.02)
+        if n > 110: break
+    return w
+
 def ground_mesh():
-    xs = np.linspace(X0, X1, 150 if LITE else 222); zs = np.linspace(Z0, Z1, 95 if LITE else 141); X, Z = np.meshgrid(xs, zs); Y = height(X.ravel(), Z.ravel()).reshape(X.shape); e = .05
+    xs = np.linspace(X0, X1, (72 if LITE else 140) if RAID else 150 if LITE else 222); zs = np.linspace(Z0, Z1, (60 if LITE else 116) if RAID else 95 if LITE else 141); X, Z = np.meshgrid(xs, zs); Y = height(X.ravel(), Z.ravel()).reshape(X.shape); e = .05
     N = np.stack([height(X.ravel()-e, Z.ravel())-height(X.ravel()+e, Z.ravel()), np.full(X.size, 2*e), height(X.ravel(), Z.ravel()-e)-height(X.ravel(), Z.ravel()+e)], 1); N /= np.linalg.norm(N, axis=1, keepdims=True)
     i = np.arange(X.size).reshape(X.shape); a, b, c, d = i[:-1,:-1].ravel(), i[:-1,1:].ravel(), i[1:,1:].ravel(), i[1:,:-1].ravel()
     return np.stack([X.ravel(), Y.ravel(), Z.ravel()], 1), N, np.concatenate([np.stack([a,d,b],1), np.stack([b,d,c],1)])
@@ -257,29 +315,30 @@ def paint(theme, scene):
     r = np.random.default_rng(5)   # 풀잎·꽃
     from PIL import ImageDraw
     im = Image.new('RGBA', (W, Hh)); d = ImageDraw.Draw(im)
-    for _ in range(26000 if not snow else 4000):
+    AR = W*Hh/(92*58*PX*PX)
+    for _ in range(int((26000 if not snow else 4000)*AR)):
         a, b = r.integers(W), r.integers(Hh); c = tuple(int(v*255) for v in (g[1]*1.08 if r.random()<.55 else g[2]*.94).clip(0,1)); L = r.uniform(4,9)*PQ
         for k in (-.5,0,.5): d.line([(a,b),(a+k*L*.8,b-L)], fill=c+(170,), width=round(2*PQ))
     fl = [(255,255,255),(255,226,90),(255,150,190),(190,160,255)] if not snow else [(190,225,255),(255,255,255)]
-    for _ in range(1100):
+    for _ in range(int(1100*AR)):
         a, b = r.integers(W), r.integers(Hh); c = fl[r.integers(len(fl))]; q = r.uniform(2.0,3.4)*PQ
         for t in range(5): u, v = a+np.cos(t*1.257)*q*1.15, b+np.sin(t*1.257)*q*1.15; d.ellipse((u-q*.7,v-q*.7,u+q*.7,v+q*.7), fill=c+(255,))
         d.ellipse((a-q*.6,b-q*.6,a+q*.6,b+q*.6), fill=(255,200,40,255))
     o = np.asarray(im, float)/255; C = C*(1-o[...,3:]) + o[...,:3]*o[...,3:]
-    ld = lane_d(X.ravel(), Z.ravel()).reshape(sh); c0 = np.minimum(np.hypot(X+CX,Z), np.hypot(X-CX,Z)); tw = np.full(sh, 9.); 
-    for s in range(2):
-        for l in range(3):
-            for k in range(2): q = LN['t'][s][l][k]; tw = np.minimum(tw, np.hypot(X-q[0], Z-q[1]))
+    ld = lane_d(X.ravel(), Z.ravel()).reshape(sh); c0 = cdist(X, Z); tw = np.full(sh, 9.)
+    for q in rings(): tw = np.minimum(tw, np.hypot(X-q[0], Z-q[1]))
     dirt = sm(.16, -.16, np.minimum.reduce([ld-LH, c0-6.5, tw-2.2]) + .07*n2); C = C*(1-dirt[...,None]) + (hexc(P['d'])*(1+.05*n2+.03*n3)[...,None])*dirt[...,None]
     # 돌길(보로노이)
     gx, gz = np.meshgrid(np.arange(X0, X1, .58), np.arange(Z0, Z1, .5)); gx = gx + (np.arange(gx.shape[0]) % 2)[:,None]*.29; pt = np.stack([gx.ravel(), gz.ravel()], 1) + r.uniform(-.12,.12,(gx.size,2)); dd, ii = cKDTree(pt).query(np.stack([X.ravel(), Z.ravel()],1), k=2, workers=-1); e = ((dd[:,1]-dd[:,0])).reshape(sh); cid = ii[:,0].reshape(sh)
-    pd = lambda f: f(pt[:,0], pt[:,1])[cid]; lp = lane_d(pt[:,0], pt[:,1]); cp = np.minimum(np.hypot(pt[:,0]+CX,pt[:,1]), np.hypot(pt[:,0]-CX,pt[:,1])); on = ((lp < LH-.24+.1*np.sin(pt[:,0]*7)) | (cp < 6.25))[cid]
+    pd = lambda f: f(pt[:,0], pt[:,1])[cid]; lp = lane_d(pt[:,0], pt[:,1]); cp = cdist(pt[:,0], pt[:,1]); on = ((lp < LH-.24+.1*np.sin(pt[:,0]*7)) | (cp < 6.25))[cid]
     sc = np.array([hexc(c) for c in P['s']])[r.integers(0,3,len(pt))]*r.uniform(.94,1.06,(len(pt),1)); side = np.sign(pt[:,0]); tint = np.where((cp<6.25)[:,None], np.where((side<0)[:,None], hexc('#7fa8e6'), hexc('#ee8d84')), 1.0); mix = np.where((cp<6.25)[:,None], .55, 0); sc = sc*(1-mix) + sc*tint*1.05*mix
     S_ = sc[cid]*(1+.03*n3+.02*n2)[...,None]; S_ = S_*(1+.13*sm(.05,.13,e)*sm(.22,.1,e))[...,None]; k = (sm(.02,.055,e)*on)[...,None]; grout = (hexc(P['gr'])*(1+.04*n3)[...,None]); ong = (on*dirt)[...,None]
     C = C*(1-ong) + grout*ong; C = C*(1-k) + S_*k
-    for s, col in ((0,'#3f86ee'),(1,'#ee5148')):   # 탑 자리 둥근 무늬
-        for l in range(3):
-            for q0 in LN['t'][s][l]:
+    if RAID:   # 우리 출발선과 마왕의 원
+        q = np.hypot((X-BOSS[0])*.96, Z-BOSS[1]); a = np.arctan2(X-BOSS[0], Z-BOSS[1]); inn = sm(-.3, -.6, road_r(X, Z))
+        for r0, r1, n, al in ((5.9,6.5,40,.8),(5.35,5.6,20,.55),(2.9,3.15,12,.55)): m2 = (sm(r0-.03,r0+.03,q)*sm(r1+.03,r1-.03,q)*(np.abs(((a/(2*np.pi)*n)%1)-.5) < .45))[...,None]*al; C = C*(1-m2) + hexc('#d8372f')*m2
+        for x0, w, al in ((-3.9,.24,.85),(-4.5,.1,.6)): m2 = (sm(w+.03, w-.03, np.abs(X-x0-.25*np.cos(Z*.28)))*inn*(np.abs(((Z*.9)%1)-.5) < .46))[...,None]*al; C = C*(1-m2) + hexc('#2f7df0')*m2
+    for (*q0, col) in rings():   # 탑 자리 둥근 무늬
                 q = np.hypot(X-q0[0], Z-q0[1]); a = np.arctan2(X-q0[0], Z-q0[1]); base = np.array(hexc(P['s'][0]))*(1+.03*n3)[...,None]; ring = ((q>1.7)&(q<2.04)); seg = np.abs(((a/(2*np.pi)*20)%1)-.5) < .46; m1 = sm(2.18,2.11,q)[...,None]; C = C*(1-m1) + base*.92*m1; m2 = (ring&seg)[...,None]*.85; C = C*(1-m2) + hexc(col)*m2
     yy = height(X.ravel(), Z.ravel()).reshape(sh); gy, gx2 = np.gradient(yy, 1/PX); slope = np.hypot(gx2, gy); cl = sm(.75,1.3,slope+.1*n2)[...,None]; strata = (1+.12*np.sin(yy*16+n2*.6)+.05*n3)[...,None]; C = C*(1-cl) + hexc(P['cl'])*strata*cl
     b = sm(-.45,-.75,yy)[...,None]; C = C*(1-b) + hexc(P['bed'])*b
@@ -287,7 +346,7 @@ def paint(theme, scene):
     f = 6; xs, zs = X[::f,::f].ravel(), Z[::f,::f].ravel(); ys = height(xs, zs); O = np.stack([xs, ys+.03, zs], 1); vis = light(scene, O, np.tile((0,1.,0),(len(O),1)), 6, 14).reshape(X[::f,::f].shape); vis = zoom(vis, (sh[0]/vis.shape[0], sh[1]/vis.shape[1]), order=1); vis = gaussian_filter(vis, 2.2*PQ)
     if snow: C = C*(vis[...,None]*np.array([1.,1.,1.]) + (1-vis[...,None])*np.array([.45,.58,.8]))
     else: C = C*(vis[...,None] + (1-vis[...,None])*np.array([.30,.40,.46]))
-    im = Image.fromarray((np.clip(C,0,1)*255).astype(np.uint8)); im.save(A + f'big_{theme}.webp', quality=78, method=6); im.resize((round((X1-X0)*26), round((Z1-Z0)*26)), Image.LANCZOS).save(A + f'ground_{theme}.webp', quality=66, method=6); print(theme, im.size)
+    im = Image.fromarray((np.clip(C,0,1)*255).astype(np.uint8)); r_ = 'raid_' if RAID else ''; im.save(A + f'big_{r_}{theme}.webp', quality=70 if RAID else 78, method=6); im.resize((round((X1-X0)*26), round((Z1-Z0)*26)), Image.LANCZOS).save(A + f'ground_{r_}{theme}.webp', quality=58 if RAID else 66, method=6); print(r_, theme, im.size)
 SUN = np.array([-.52,.8,.26]); SUN = SUN/np.linalg.norm(SUN)
 def light(tm, O, N, ns, na):
     """햇빛(부드러운 그림자) × 주변 그늘. 1=환함"""
@@ -312,7 +371,7 @@ if __name__ == '__main__':
     def emit(name, v, n, c, m, ao, f, scale):
         global blob_
         u = np.unique(f); mp = np.zeros(len(v), int); mp[u] = np.arange(len(u)); v, n, c, m, ao, f = v[u], n[u], c[u], m[u], ao[u], mp[f]
-        q = (60, 255, 60) if not LITE or name == 'ground' else (14, 40, 12); key = np.hstack([np.round(v*scale), np.round(n*q[0]), np.round(c*q[1]), m[:,None], np.round(ao*q[2])[:,None]]); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; v, n, c, m, ao = v[ix], n[ix], c[ix], m[ix], ao[ix]
+        q = (60, 255, 60) if not LITE or name[-6:] == 'ground' else (14, 40, 12); key = np.hstack([np.round(v*scale), np.round(n*q[0]), np.round(c*q[1]), m[:,None], np.round(ao*q[2])[:,None]]); _, ix, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); f = inv.reshape(-1)[f]; v, n, c, m, ao = v[ix], n[ix], c[ix], m[ix], ao[ix]
         out = []; F = f; 
         while len(F):   # 16비트 번호로 나누기
             u = np.full(len(v), -1); cnt = 0; k = 0; step = 512
@@ -328,14 +387,18 @@ if __name__ == '__main__':
             v, n, c, m, f = cad(name, True); q = (np.arange(128)+.5)/128*(R0+R1); X, Z = np.meshgrid(q-R0, q-R1); vis = light(trimesh.Trimesh(v*k, f, process=False), np.stack([X.ravel(), np.full(X.size,.02), Z.ravel()],1), np.tile((0,1.,0),(X.size,1)), 10, 40).reshape(128,128)
             a = gaussian_filter(1-vis, 1.1)*sm(0,8,np.minimum.reduce([*np.meshgrid(np.arange(128),np.arange(128)), *np.meshgrid(127-np.arange(128),127-np.arange(128))])); im[:, i*128:i*128+128, 3] = np.clip(a*.66,0,1)*255
         Image.fromarray(im).save(A + 'shade.webp', quality=60, alpha_quality=70, method=6); sys.exit()
+    if JOB[:5] == 'raid_':
+        use_raid(); gv, gn, gf = ground_mesh(); v, n, c, m, f = place_raid(JOB[5:]).arr(); paint(JOB[5:], trimesh.Trimesh(np.vstack([gv, v]), np.vstack([gf, f+len(gv)]), process=False)); sys.exit()
     gv, gn, gf = ground_mesh()
     if JOB in themes: v, n, c, m, f = place(JOB).arr(); paint(JOB, trimesh.Trimesh(np.vstack([gv, v]), np.vstack([gf, f+len(gv)]), process=False)); sys.exit()
     for name in ('tower', 'rubble', 'castle1', 'castle2', 'castle3', 'ruin'):
         v, n, c, m, f = cad(name, LITE); fl = np.array([[-3,0,-3],[3,0,-3],[3,0,3],[-3,0,3]], float); tm = trimesh.Trimesh(np.vstack([v, fl]), np.vstack([f, np.array([[0,2,1],[0,3,2]])+len(v)]), process=False); emit(name, v, n, c, m, light(tm, v, n, 5, 40 if LITE else 72), seen(v, f), 6000)
     v, n, c, m, f = pole().arr(); emit('pole', v, n, c, m, np.ones(len(v)), f, 6000)
     lib = {}; out_place = {}
-    for th in themes:
-        w = place(th); v, n, c, m, f = w.arr(); tm = trimesh.Trimesh(np.vstack([gv, v]), np.vstack([gf, f+len(gv)]), process=False)
+    G0 = (gv, gn, gf)
+    for th in themes + ['raid_' + t for t in themes]:
+        if th[:5] == 'raid_' and not RAID: use_raid(); gv, gn, gf = ground_mesh(); G1 = (gv, gn, gf)
+        w = place_raid(th[5:]) if RAID else place(th); v, n, c, m, f = w.arr(); tm = trimesh.Trimesh(np.vstack([gv, v]), np.vstack([gf, f+len(gv)]), process=False)
         P = np.array([p for _, p, *_ in w.log], float); shade = light(tm, P + (0,1.3,0), np.tile((0,1.,0),(len(P),1)), 6, 16); L = []
         for (o, p, ry, k, tint, team), sh in zip(w.log, shade):
             a = o.arr(); key = hash((a[0].tobytes(), a[2].tobytes()))
@@ -345,5 +408,6 @@ if __name__ == '__main__':
     for nm, a in lib.values():
         v, n, c, m, f = a; ex = np.abs(v).max(); fl = np.array([[-4,-.02,-4],[4,-.02,-4],[4,-.02,4],[-4,-.02,4]], float); low = v[:,1].min() < -.4
         tm = trimesh.Trimesh(v if low else np.vstack([v, fl]), f if low else np.vstack([f, np.array([[0,2,1],[0,3,2]])+len(v)]), process=False); emit(nm, v, n, c, m, light(tm, v, n, 5, 32), seen(v, f) if nm == 'p0' else f, 8000)
-    emit('ground', gv, gn, np.ones_like(gv), np.full(len(gv), GROUND*32), np.ones(len(gv)), gf, 700); meta['place'] = out_place
+    for nm, (gv, gn, gf) in (('ground', G0), ('rground', G1)): emit(nm, gv, gn, np.ones_like(gv), np.full(len(gv), GROUND*32), np.ones(len(gv)), gf, 700)
+    meta['place'] = out_place
     h = json.dumps(meta).encode(); h += b' '*(-len(h) % 4); open(A + ('world.bin' if LITE else 'big_world.bin'), 'wb').write(struct.pack('<I', len(h)) + h + blob_); print(JOB, len(blob_), {k:(len(q), sum(meta['p%d'%e[0]][0][0][3]//3 for e in q)) for k,q in out_place.items()})

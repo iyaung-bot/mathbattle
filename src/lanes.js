@@ -20,6 +20,8 @@ var MWLanes = (function () {
   return {
     at: function (l, t, o) { var a = path[l], q = Math.max(0, Math.min(1, t)) * N, i = Math.min(N - 1, q | 0), f = q - i; o = o || {}; o.x = a[i * 2] + (a[i * 2 + 2] - a[i * 2]) * f; o.z = a[i * 2 + 1] + (a[i * 2 + 3] - a[i * 2 + 1]) * f; o.dx = a[i * 2 + 2] - a[i * 2]; o.dz = a[i * 2 + 3] - a[i * 2 + 1]; o.y = bridge(o.x); return o; },
     bridge: bridge, Z: Z, K: { tower: 1.7, castle: 1.9, unit: 1.22 }, W: { x: 46, z0: -33, z1: 25 },
+    /* 보스전 전용 전장 (tools/model/world.py 의 BOSS·CR·RX 와 같다) */
+    RAID: { boss: [9.5, .3], castle: [16.2, -10.2], X0: -18, XW: 30, W: [-27, -27, 1 / 54, 1 / 46] },
     tower: function (s, l, k) { var x = l === 1 && !k ? 21.5 : LX[k]; return [s ? x : -x, Z[l] - 3.1]; }, castle: function (s) { return [s ? 32 : -32, -.8]; }
   };
 })();

@@ -17,7 +17,9 @@
 | 생각하는 문제·움직이는 문제·특공 문제 | `src/think.js` (`src/recheck.js`가 다시 풀어 봅니다), 움직이는 문제판은 `src/touch.js` |
 | 첫 번째 힌트 | `src/tips.js` |
 | 맞춤 난이도·복수전·틀린 문제만 풀기·배지·기록 / 나의 기록 화면 | `src/learn.js` / `src/book.js` |
-| 우리 반 보스전 | `src/host.js`의 `raid`·`hit` |
+| 보스전 규칙(별 모으기 → 돌격 → 방패 → 마무리, 세 번) | `src/raid.js` |
+| 보스전 10초 방패 문제 | `src/quick.js` |
+| 보스전 전장 그림 | `tools/model/world.py`의 `raid_fantasy`·`raid_snow` |
 | 색을 뒤집는 확장 기능 막기 | `src/guard.js` (새 화면을 만들 때 글자색을 태그에 직접 쓰지 말고 클래스로 써야 합니다) |
 | 전투 규칙 / 방장 | `src/sim.js` / `src/host.js` |
 | 자동 중계: 큰 화면 카메라와 한 줄 해설 | `src/cast.js` |
@@ -32,6 +34,7 @@
     node tests/think.test.cjs 60     # 생각하는·움직이는·특공 문제 검산
     node tests/hint.test.cjs         # 첫 힌트에 정답이 보이지 않는지
     node tests/learn.test.cjs        # 맞춤 난이도, 복수전, 찍기, 기록, 보스전
+    node tests/raid.test.cjs         # 보스전 순서·방패·인원별 균형, 방패 문제 검산
     node tests/bank.test.cjs         # 3~6학년 문제 모두 다시 풀기
     node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지

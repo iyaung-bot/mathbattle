@@ -1,5 +1,5 @@
 /* 별 계산과 캐릭터 능력치 확인.  사용: node tests/stars.test.cjs */
-const fs = require('fs'), path = require('path'), S = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'); globalThis.window = globalThis; let clock = 1e6; Date.now = () => clock; ['data', 'sim', 'host'].forEach(f => (0, eval)(S(f + '.js')));
+const fs = require('fs'), path = require('path'), S = f => fs.readFileSync(path.join(__dirname, '../src', f), 'utf8'); globalThis.window = globalThis; let clock = 1e6; Date.now = () => clock; ['data', 'sim', 'raid', 'host'].forEach(f => (0, eval)(S(f + '.js')));
 const D = MWData, U = MW.UNITS; let bad = 0, n = 0; const eq = (a, b, m) => { n++; if (a !== b) { bad++; console.log('✗', m, '기대', b, '실제', a); } };
 /* 능력치 표 v4 (균형 조정판): 별, 체력, 공격, 공격간격. 별값은 v3.0.1 그대로 */
 const T = { bear: [10, 115, 16, .85], squirrel: [15, 55, 8, .55], cat: [20, 60, 10, .78], dino: [25, 200, 25, 1], slime: [30, 420, 12, 1.2], robot: [35, 410, 19, 1.15], penguin: [40, 115, 16, .9], bunny: [45, 110, 26, 1.55], kid: [50, 265, 50, .8], fairy: [60, 170, 24, .95], chick: [80, 335, 55, .72] };
