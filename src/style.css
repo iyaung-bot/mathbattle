@@ -161,3 +161,5 @@ input{-webkit-user-select:text;user-select:text}button:focus-visible,input:focus
 @media(orientation:portrait) and (max-width:600px){.qrm b{font-size:14px}}
 @media(max-height:560px) and (orientation:landscape){.qrm b{font-size:12px}}
 @media(max-height:560px) and (orientation:landscape){.rhud{top:5px;gap:3px;left:54px;right:54px}.rb1 b{display:none}.rbar{height:26px}.rbar span{font-size:15px;line-height:19px}.rhud em{font-size:18px;padding:4px 8px;min-width:34px}.rb2 b{font-size:14px}.rb2.p2 b,.rb2.p4 b{font-size:17px}.rbar.s{height:21px}.rbar.s span{font-size:13px;line-height:15px}.dz{gap:5px;padding:6px}.dq{min-height:52px}.dbar{height:14px}}
+/* 보스 이름: 자리가 좁으면 체력 막대 안에 */
+.rb1 span i{display:none;font-style:normal}@media(orientation:portrait){.rb1 span i{display:inline}}@media(max-height:560px) and (orientation:landscape){.rb1 span i{display:inline}}

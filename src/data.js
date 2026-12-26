@@ -94,29 +94,36 @@
 
   // v3.0 우리반 협동전 — 5단계 스테이지 (AI 적군·적 성 공략)
   var COOP_STAGES = [
-    { id: 1, name: '풀숲 초원', emoji: '🌿', enemy: '들풀 곰돌이 군단', bossName: '', enemyHp: 1500, classHp: 3000, waveInterval: 9000, bossWave: -1,
+    { id: 1, name: '풀숲 초원', emoji: '🌿', enemy: '들풀 곰돌이 군단', bossName: '대왕 다람쥐', enemyHp: 1500, classHp: 3000, waveInterval: 9000, bossWave: -1,
       waves: [{ t: 'bear', n: 1 }, { t: 'bear', n: 2 }, { t: 'squirrel', n: 1 }],
-      desc: '1단계 · 산들바람 초원에서 첫 출격! 곰돌이 AI 웨이브를 막고 적 성을 무너뜨려요.', tip: '추천: 하·중 난이도로 별을 꾸준히 모아요' },
-    { id: 2, name: '돌다리 요새', emoji: '🪨', enemy: '돌다리 수비대', bossName: '', enemyHp: 2400, classHp: 3200, waveInterval: 8000, bossWave: -1,
+      desc: '1단계 · 산들바람 초원에서 첫 출격! 곰돌이 AI 웨이브를 막고 적 성을 무너뜨려요.', tip: '추천: 하·중 난이도로 별을 꾸준히 모아요', boss: { t: 'b1', n: 1 } },
+    { id: 2, name: '돌다리 요새', emoji: '🪨', enemy: '돌다리 수비대', bossName: '바위 슬라임', enemyHp: 2400, classHp: 3200, waveInterval: 8000, bossWave: -1,
       waves: [{ t: 'bear', n: 2 }, { t: 'cat', n: 1 }, { t: 'slime', n: 1 }],
-      desc: '2단계 · 단단한 탱커 슬라임이 나와요. 원거리 냥이·다람쥐를 섞어 공략!', tip: '추천: 슬라임 탱커 뒤에 원거리 딜러' },
-    { id: 3, name: '수정 동굴', emoji: '💎', enemy: '수정 박쥐 군단', bossName: '', enemyHp: 3400, classHp: 3500, waveInterval: 7200, bossWave: -1,
+      desc: '2단계 · 단단한 탱커 슬라임이 나와요. 원거리 냥이·다람쥐를 섞어 공략!', tip: '추천: 슬라임 탱커 뒤에 원거리 딜러', boss: { t: 'b2', n: 1 } },
+    { id: 3, name: '수정 동굴', emoji: '💎', enemy: '수정 박쥐 군단', bossName: '얼음 펭귄 대왕', enemyHp: 3400, classHp: 3500, waveInterval: 7200, bossWave: -1,
       waves: [{ t: 'squirrel', n: 2 }, { t: 'penguin', n: 1 }, { t: 'dino', n: 1 }],
-      desc: '3단계 · 빠른 다람쥐와 둔화 펭귄이 몰려와요. 뿅망치·불꽃으로 맞서요.', tip: '추천: 빠른 웨이브엔 뿅망치 꼬마 스턴' },
-    { id: 4, name: '화산 협곡', emoji: '🌋', enemy: '화산 불꽃 군단', bossName: '', enemyHp: 4400, classHp: 3800, waveInterval: 6500, bossWave: -1,
+      desc: '3단계 · 빠른 다람쥐와 둔화 펭귄이 몰려와요. 뿅망치·불꽃으로 맞서요.', tip: '추천: 빠른 웨이브엔 뿅망치 꼬마 스턴', boss: { t: 'b3', n: 1 } },
+    { id: 4, name: '화산 협곡', emoji: '🌋', enemy: '화산 불꽃 군단', bossName: '불꽃 공룡 대왕', enemyHp: 4400, classHp: 3800, waveInterval: 6500, bossWave: -1,
       waves: [{ t: 'dino', n: 2 }, { t: 'bunny', n: 1 }, { t: 'slime', n: 2 }],
-      desc: '4단계 · 불꽃 공룡과 당근 대포가 쏟아져요. 탱커+힐러 로봇으로 버텨요!', tip: '추천: 로봇 힐러로 탱커를 회복' },
+      desc: '4단계 · 불꽃 공룡과 당근 대포가 쏟아져요. 탱커+힐러 로봇으로 버텨요!', tip: '추천: 로봇 힐러로 탱커를 회복', boss: { t: 'b4', n: 1 } },
     { id: 5, name: '마왕의 성', emoji: '👹', enemy: '마왕군', bossName: '마왕 곰', enemyHp: 5400, classHp: 4000, waveInterval: 7500, bossWave: 2,
       waves: [{ t: 'cat', n: 2 }, { t: 'slime', n: 2 }, { t: 'dino', n: 1 }], boss: { t: 'boss', n: 1, hp: 1300, atk: 46 },
       desc: '5단계 · 거대 AI 보스 «마왕 곰»이 범위 공격과 넉백으로 밀어내요. 20명이 뭉쳐 공략!', tip: '추천: 원거리+힐러 조합, 보스 땐 탱커 소환' }
   ];
   var COOP_MAP = {}; COOP_STAGES.forEach(function (s) { COOP_MAP[s.id] = s; });
   function coopStage(id) { return COOP_MAP[id] || COOP_STAGES[0]; }
-  // 거대 AI 보스 유닛
+  // 거대 AI 보스 유닛. base = 크게 키워 쓸 캐릭터, big = 큰 공격 이름, sw = [때리는 간격, 한 번에 아픈 정도] (보스전)
+  function bossOf(o) { return Object.assign({ tier: 4, cost: 0, role: '중간보스', range: 0.085, speed: 0.016, r: 0.05, kind: 'melee', splash: 0.06, knock: 0.05, knockT: 0.35, armor: 0.1, boss: true, elite: true, worldK: 2.3, sw: [1, 1] }, o); }
   var BOSS = {
-    boss: { id: 'boss', name: '마왕 곰', short: '마왕', emoji: '👹', role: '거대 AI 보스', tier: 4, cost: 0,
-      desc: '범위 공격과 넉백으로 아군을 밀어내는 거대 보스!', hp: 1300, atk: 46, atkInt: 1.55, range: 0.075, speed: 0.015, r: 0.05, kind: 'melee', splash: 0.075, knock: 0.075, knockT: 0.35, armor: 0.15, boss: true, elite: true, worldK: 2.6 }
-  };
+    boss: bossOf({ id: 'boss', base: 'bear', name: '마왕 곰', short: '마왕', emoji: '👹', role: '최종보스', big: '쿵! 내려치기',
+      desc: '범위 공격과 넉백으로 아군을 밀어내는 거대 보스!', hp: 1300, atk: 46, atkInt: 1.55, range: 0.075, speed: 0.015, splash: 0.075, knock: 0.075, armor: 0.15, worldK: 2.6 }),
+    b1: bossOf({ id: 'b1', base: 'squirrel', name: '대왕 다람쥐', short: '다람쥐', emoji: '🐿️', big: '도토리 소나기', desc: '들풀 곰돌이 군단의 대장. 도토리를 소나기처럼 쏟아부어요.', hp: 600, atk: 20, atkInt: 1.1, sw: [.7, .7] }),
+    b2: bossOf({ id: 'b2', base: 'slime', name: '바위 슬라임', short: '슬라임', emoji: '🪨', big: '통통 덮치기', desc: '돌다리 수비대의 대장. 돌처럼 단단하고, 높이 뛰어올라 덮쳐요.', hp: 800, atk: 32, atkInt: 1.9, armor: 0.2, sw: [1.35, 1.35] }),
+    b3: bossOf({ id: 'b3', base: 'penguin', name: '얼음 펭귄 대왕', short: '펭귄', emoji: '🐧', big: '눈보라', desc: '수정 박쥐 군단의 대장. 차가운 눈보라를 일으켜요.', hp: 850, atk: 30, atkInt: 1.5 }),
+    b4: bossOf({ id: 'b4', base: 'dino', name: '불꽃 공룡 대왕', short: '공룡', emoji: '🌋', big: '불 뿜기', desc: '화산 불꽃 군단의 대장. 뜨거운 불을 길게 뿜어요.', hp: 1000, atk: 38, atkInt: 1.55, sw: [1.15, 1.15] })
+  }, MIDS = ['b1', 'b2', 'b3', 'b4'];
+  /* 받침에 맞는 조사: josa('마왕 곰', '이', '가') → '마왕 곰이' */
+  function josa(w, a, b) { var c = String(w).charCodeAt(String(w).length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? a : b); }
 
   // 2022 개정 초1·초2 수학 23개 단원
   var UNITS = [
@@ -217,5 +224,5 @@
   var MAP_MAP = {}; MAPS.forEach(function (m) { MAP_MAP[m.id] = m; });
   function mapInfo(id) { return MAP_MAP[id] || MAP_MAP.adventure; }
 
-  global.MWData = { addUnit: addUnit, CHARS: CHARS, BOSS: BOSS, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, SKILLS: SKILLS, SKILL_ORDER: SKILL_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
+  global.MWData = { addUnit: addUnit, CHARS: CHARS, BOSS: BOSS, MIDS: MIDS, josa: josa, CHAR_ORDER: CHAR_ORDER, SHOP_ORDER: SHOP_ORDER, SKILLS: SKILLS, SKILL_ORDER: SKILL_ORDER, DIFF: DIFF, DIFF_CAP: DIFF_CAP, starGain: starGain, starMult: starMult, summonCooldown: summonCooldown, COOP_STAGES: COOP_STAGES, COOP_MAP: COOP_MAP, coopStage: coopStage, UNITS: UNITS, UNIT_MAP: UNIT_MAP, SEM_NAMES: SEM_NAMES, LESSONS: LESSONS, LESSON_MAP: LESSON_MAP, LESSON_COUNT: LESSON_COUNT, MAPS: MAPS, MAP_MAP: MAP_MAP, mapInfo: mapInfo, parseSelKey: parseSelKey, selSummary: selSummary };
 })(typeof window !== 'undefined' ? window : globalThis);

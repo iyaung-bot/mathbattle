@@ -8,8 +8,8 @@ var MWGL = (function () {
     'vec3 W=vec3(dot(uM[0],l),dot(uM[1],l),dot(uM[2],l));vN=vec3(dot(uM[0].xyz,m),dot(uM[1].xyz,m),dot(uM[2].xyz,m));vN=normalize(vN);' +
     'gl_Position=uVP*vec4(W,1.);if(uO.z>0.){vec2 d=(uVP*vec4(vN,0.)).xy;d=normalize(d*vec2(uO.y,1.)+1e-5)*uO.z/vec2(uO.y,1.);gl_Position.xy+=d*gl_Position.w;gl_Position.z+=.0002*gl_Position.w;}' +
     'vC=c.rgb;vU=uv;vG=g;vA=ao;int k=int(c.a*255.+.5);vM=k/32;vS=float(k%32)/31.;}';
-  var FS = '#version 300 es\nprecision highp float;in vec3 vN,vC;in vec2 vU;in float vG,vA;flat in int vM;flat in float vS;uniform sampler2D uT;uniform vec3 uV,uO;uniform vec4 uF,uL;uniform float uGl;out vec4 o;' +
-    'void main(){if(uO.z>0.){o=uL;return;}vec3 N=normalize(vN);vec3 s=vC;float e=0.;float gl=vS;vec4 t=texture(uT,vU);t*=smoothstep(.02,.14,vG);s=s*(1.-t.a)+t.rgb;e=t.a*uGl;' +
+  var FS = '#version 300 es\nprecision highp float;in vec3 vN,vC;in vec2 vU;in float vG,vA;flat in int vM;flat in float vS;uniform sampler2D uT;uniform vec3 uV,uO;uniform vec4 uF,uL,uN;uniform float uGl;out vec4 o;' +
+    'void main(){if(uO.z>0.){o=uL;return;}vec3 N=normalize(vN);vec3 s=vC;float e=0.;float gl=vS;vec4 t=texture(uT,vU);t*=smoothstep(.02,.14,vG);s=s*(1.-t.a)+t.rgb;float lu=dot(s,vec3(.35,.5,.15));s=mix(s,mix(uN.rgb*lu*(.8+lu*1.45),vec3(1.),smoothstep(.72,1.05,lu)*.55),uN.a);e=t.a*uGl;' +
     'vec3 b=pow(s,vec3(2.2));vec3 L=normalize(vec3(-.42,.78,.6));float nl=dot(N,L),nv=max(dot(N,uV),0.);float ao=mix(.42,1.,vA);' +
     'float d=smoothstep(-.35,1.,nl);vec3 sky=mix(vec3(.52,.44,.5),vec3(.72,.8,.95),N.y*.5+.5);vec3 col=b*(sky*.5*ao+vec3(.74,.68,.6)*d*mix(.6,1.,vA));' +
     'vec3 R=reflect(-uV,N);float rl=max(dot(R,L),0.);float sp=pow(rl,mix(8.,90.,gl))*mix(.05,.85,gl*gl);float win=smoothstep(.93,.965,rl)*gl*gl*.55;float fr=pow(1.-nv,3.);' +
@@ -54,7 +54,7 @@ var MWGL = (function () {
     }
     var MAXQ = 2048, Q = new ArrayBuffer(MAXQ * 4 * 24), QF = new Float32Array(Q), QU = new Uint32Array(Q), nq = 0, qt = null, qcut = 0;
     function init() {
-      P1 = prog(VS, FS); U1 = locs(P1, ['uVP', 'uM', 'uB', 'uO', 'uT', 'uV', 'uF', 'uL', 'uGl']); P2 = prog(VS2, FS2); U2 = locs(P2, ['uVP', 'uT', 'uCut']);
+      P1 = prog(VS, FS); U1 = locs(P1, ['uVP', 'uM', 'uB', 'uO', 'uT', 'uV', 'uF', 'uL', 'uGl', 'uN']); P2 = prog(VS2, FS2); U2 = locs(P2, ['uVP', 'uT', 'uCut']);
       tex = texture(faces, true); var dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength), hl = dv.getUint32(0, true), meta = JSON.parse(new TextDecoder().decode(bin.subarray(4, 4 + hl))), base = 4 + hl;
       Object.keys(meta).forEach(function (k) {
         models[k] = meta[k].map(function (m) {
@@ -148,7 +148,7 @@ var MWGL = (function () {
         var m = models[name]; if (!m) return; m = m[Math.min(o.lod || 0, m.length - 1)]; var c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = (o.s || 1) * (SZ[name] || 1), sq = o.sq || 1, kx = k / Math.sqrt(sq), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l);
         /* 크기 → 뒤로 눕기(lean) → 방향 → 자리 */
         gl.uniform4fv(U1.uM, [c * kx * mx, s * sl * k * sq, s * cl * kx, o.x || 0, 0, cl * k * sq, -sl * kx, o.y || 0, -s * kx * mx, c * sl * k * sq, c * cl * kx, o.z || 0]);
-        gl.uniform4fv(U1.uB, o.pose || rest); gl.uniform1f(U1.uGl, 0);
+        gl.uniform4fv(U1.uB, o.pose || rest); gl.uniform1f(U1.uGl, 0); var tn = o.tint; gl.uniform4f(U1.uN, tn ? tn[0] : 0, tn ? tn[1] : 0, tn ? tn[2] : 0, tn ? tn[3] : 0);   /* 겉색을 이 색으로 물들인다(보스) */
         var f = o.flash || 0; gl.uniform4f(U1.uF, o.fc ? o.fc[0] : 1, o.fc ? o.fc[1] : 1, o.fc ? o.fc[2] : 1, f); gl.bindVertexArray(m.va);
         gl.uniform3f(U1.uO, 0, aspect, 0); gl.cullFace(mx < 0 ? gl.FRONT : gl.BACK); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
         if (o.line) { gl.uniform3f(U1.uO, 0, aspect, o.lw * 2 / H); gl.uniform4f(U1.uL, o.line[0], o.line[1], o.line[2], 1); gl.cullFace(mx < 0 ? gl.BACK : gl.FRONT); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0); }
@@ -208,7 +208,7 @@ var MWGL = (function () {
   }
   /* 모형 위의 한 점(총구 등)이 지금 화면 세계의 어디인지: unit()과 같은 셈 */
   function point(name, o, p) {
-    var B = o.pose, b = (o.bone || 0) * 12, q = [0, 1, 2].map(function (i) { return B[b + i * 4] * p[0] + B[b + i * 4 + 1] * p[1] + B[b + i * 4 + 2] * p[2] + B[b + i * 4 + 3]; }), c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = (o.s || 1) * (SZ[name] || 1), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l);
+    var B = o.pose, b = (o.bone || 0) * 12, q = [0, 1, 2].map(function (i) { return B[b + i * 4] * p[0] + B[b + i * 4 + 1] * p[1] + B[b + i * 4 + 2] * p[2] + B[b + i * 4 + 3]; }), c = Math.cos(o.yaw || 0), s = Math.sin(o.yaw || 0), k = (o.s || 1) * (SZ[name] || 1), l = o.lean || 0, mx = o.mx || 1, cl = Math.cos(l), sl = Math.sin(l), sq = o.sq || 1; q[0] /= Math.sqrt(sq); q[1] *= sq; q[2] /= Math.sqrt(sq);
     return [c * k * mx * q[0] + s * sl * k * q[1] + s * cl * k * q[2] + o.x, cl * k * q[1] - sl * k * q[2] + o.y, -s * k * mx * q[0] + c * sl * k * q[1] + c * cl * k * q[2] + o.z];
   }
   return { create: create, pose: pose, point: point, rgba: rgba, FLIP: FLIP };

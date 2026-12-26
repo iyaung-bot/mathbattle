@@ -17,7 +17,8 @@
 | 생각하는 문제·움직이는 문제·특공 문제 | `src/think.js` (`src/recheck.js`가 다시 풀어 봅니다), 움직이는 문제판은 `src/touch.js` |
 | 첫 번째 힌트 | `src/tips.js` |
 | 맞춤 난이도·복수전·틀린 문제만 풀기·배지·기록 / 나의 기록 화면 | `src/learn.js` / `src/book.js` |
-| 보스전 규칙(별 모으기 → 돌격 → 방패 → 마무리, 세 번) | `src/raid.js` |
+| 보스전 규칙(별 모으기 → 돌격 → 방패 → 마무리, 세 번. 중간보스 둘 다음에 마왕 곰) | `src/raid.js` |
+| 보스 이름·큰 공격·힘 / 모습(색·왕관·크기) | `src/data.js`의 `BOSS` / `src/view.js`의 `BL` |
 | 보스전 10초 방패 문제 | `src/quick.js` |
 | 보스전 전장 그림 | `tools/model/world.py`의 `raid_fantasy`·`raid_snow` |
 | 색을 뒤집는 확장 기능 막기 | `src/guard.js` (새 화면을 만들 때 글자색을 태그에 직접 쓰지 말고 클래스로 써야 합니다) |

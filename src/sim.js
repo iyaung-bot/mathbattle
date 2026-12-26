@@ -1,9 +1,9 @@
 /* 배틀수학 — 전투 규칙. 위·중앙·아래 세 길에서 탑을 무너뜨리며 상대 성으로! (화면과 분리되어 방장 기기에서만 돌아요) */
 (function (MW) {
   'use strict';
-  var D = MW.D = (typeof MWData !== 'undefined' ? MWData : window.MWData), U = MW.UNITS = {}, TY = D.CHAR_ORDER.concat(['boss']);
+  var D = MW.D = (typeof MWData !== 'undefined' ? MWData : window.MWData), U = MW.UNITS = {}, TY = D.CHAR_ORDER.concat(['boss'], D.MIDS);
   /* 능력치는 캐릭터 표(v3.0.1) 값을 그대로 쓴다. 이동속도·사거리 = 길 전체 길이에 대한 비율 */
-  TY.forEach(function (k) { var c = D.CHARS[k] || D.BOSS[k]; U[k] = { id: k, name: c.name, short: c.short, cost: c.cost, role: c.role, desc: c.desc, hp: c.hp, atk: c.atk, cd: c.atkInt, sp: c.speed, rg: c.range, far: c.kind === 'ranged', proj: c.proj || '', splash: c.splash || 0, stun: c.stun || 0, slow: c.slow || 0, armor: c.armor || 0, heal: +c.heal || 0, healR: c.healR || .09, knock: c.knock || 0, boss: !!c.boss }; });
+  TY.forEach(function (k) { var c = D.CHARS[k] || D.BOSS[k]; U[k] = { id: k, name: c.name, short: c.short, cost: c.cost, role: c.role, desc: c.desc, hp: c.hp, atk: c.atk, cd: c.atkInt, sp: c.speed, rg: c.range, far: c.kind === 'ranged', proj: c.proj || '', splash: c.splash || 0, stun: c.stun || 0, slow: c.slow || 0, armor: c.armor || 0, heal: +c.heal || 0, healR: c.healR || .09, knock: c.knock || 0, boss: !!c.boss, base: c.base || k, big: c.big || '', sw: c.sw }; });
   /* 스킬: 별로 쓰고, 다시 쓰려면 cd초를 기다린다. 고른 길의 상대 캐릭터에게만 통한다 (탑·성은 안 다친다) */
   var SK = MW.SKILL = D.SKILLS, SKO = MW.SKO = D.SKILL_ORDER;
   MW.TY = TY; MW.LANE = ['위', '중앙', '아래'];
