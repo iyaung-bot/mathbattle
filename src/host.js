@@ -47,7 +47,7 @@
     },
     /* 학생 행동. 번호(e[0])가 차례대로일 때만 받아들여 두 번 처리되지 않는다 */
     event: function (p, e) {
-      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { this.rd.event(p, e); return; } if (this.status !== 'play' && this.status !== 'pause') return;   /* 멈추기 직전에 낸 답도 받아 준다 */
+      if (!Array.isArray(e) || e[0] !== p.seq + 1) return; p.seq = e[0]; p.seen = Date.now(); var k = e[1]; if (this.status === 'raid') { this.rd.event(p, e); return; } if (this.status === 'end' && k === 'a') { this.lateAns(p, e); return; } if (this.status !== 'play' && this.status !== 'pause') return;   /* 멈추기 직전에 낸 답도 받아 준다 */
       if (k === 'a') {
         var now = Date.now(), diff = D.DIFF[e[3]] ? e[3] : 'low', unit = String(e[4] || '').slice(0, 12), ok = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]);
         /* 인터넷이 밀려 정답 여러 개가 한꺼번에 와도 별을 다 준다. 사람이 풀 수 없을 만큼 빠른 연타만 막는다 */
@@ -62,6 +62,11 @@
       else if (k === 'k') { var K = Object.prototype.hasOwnProperty.call(MW.SKILL, e[2]) ? MW.SKILL[e[2]] : null, cd = p.cd = p.cd || {}; if (!K || p.g < K.cost || (cd[K.id] || 0) > this.sim.t || !this.sim.skill(p.s, K.id, lane(e[3]), p.id)) return; p.g -= K.cost; cd[K.id] = this.sim.t + K.cd; p.skn = (p.skn || 0) + 1; this.log(p.n + '의 ' + K.name + '!', p.s); }
       else if (k === 'u') { var c = MW.UPCOST(p.lv); if (p.lv >= MW.UPMAX || p.g < c) return; p.g -= c; p.lv++; }
       else if (k === 'h') { if (p.g < MW.FIXCOST) return; var r = this.sim.repair(p.s, lane(e[2]), 170 * (1 + (this.sim.lv[p.s] - 1) * .07)); if (!r) return; p.g -= MW.FIXCOST; this.log(p.n + ' ' + (r === 3 ? '성' : MW.LANE[lane(e[2])] + ' 탑') + ' 수리!', p.s); }
+    },
+    /* 인터넷이 느려 경기가 끝난 뒤에 도착한 답: 20초 안이면 '맞힌 문제'와 학생 현황에 넣는다. 별·병사·점수·승패는 바뀌지 않는다 */
+    lateAns: function (p, e) {
+      var now = Date.now(), r = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, unit = String(e[4] || '').slice(0, 12), L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]); if (!this.endT || now - this.endT > 20000) return;
+      if (r) { var vt = Math.max((p.lastA || 0) + 200, now - 6000); if (vt > now) return; p.lastA = vt; p.ok++; L[0]++; } if (r === 1) { p.st++; p.best = Math.max(p.best, p.st); } else { p.st = 0; p.no++; L[1]++; } this.on('late', p);
     },
     /* ───── 우리 반 보스전: 반에서 가장 많이 틀린 단원으로 다 함께 마왕 곰을 잡는다 ───── */
     weak: function () {
@@ -91,7 +96,7 @@
     hold: function () { if (this.status === 'play') { this.status = 'pause'; this.pause = 0; this.pauseBy = -1; } else if (this.status === 'pause') this.status = 'play'; this.on('status'); },
     ultimate: function (s) { if (this.status !== 'play' || this.ultLeft[s] <= 0) return false; this.ultLeft[s]--; this.sim.ult(s); this.log(this.cfg.names[s] + ' 별똥별 궁극기!', s); this.on('ult', s); return true; },
     finish: function () {
-      if (this.status === 'end' || this.status === 'lobby' || this.status === 'raid') return; var a = this.sim.score(0), b = this.sim.score(1), h = this.sim.hp, w = h[1] <= 0 ? 0 : h[0] <= 0 ? 1 : Math.abs(a - b) < .5 ? -1 : a > b ? 0 : 1; this.status = 'end'; this.result = { w: w, p: [Math.round(a), Math.round(b)], ko: h[0] <= 0 || h[1] <= 0 ? 1 : 0 }; if (this.ai() && w === 0) this.cfg.bo = 1; this.on('status');
+      if (this.status === 'end' || this.status === 'lobby' || this.status === 'raid') return; var a = this.sim.score(0), b = this.sim.score(1), h = this.sim.hp, w = h[1] <= 0 ? 0 : h[0] <= 0 ? 1 : Math.abs(a - b) < .5 ? -1 : a > b ? 0 : 1; this.status = 'end'; this.endT = Date.now(); this.result = { w: w, p: [Math.round(a), Math.round(b)], ko: h[0] <= 0 || h[1] <= 0 ? 1 : 0 }; if (this.ai() && w === 0) this.cfg.bo = 1; this.on('status');
     },
     /* 시상: [이름, 편]. 반 대항전은 두 반에 같은 번호가 있어서 편을 꼭 함께 보낸다 */
     tops: function () {

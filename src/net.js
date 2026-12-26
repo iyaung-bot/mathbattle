@@ -13,15 +13,15 @@
       if (this.dead) return; var self = this, ws; try { ws = new WebSocket(this.url, 'mqtt'); } catch (e) { this.failed = true; return; } this.ws = ws; ws.binaryType = 'arraybuffer'; var buf = new Uint8Array(0);
       var kill = setTimeout(function () { if (!self.up) try { ws.close(); } catch (e) {} }, 9000);
       ws.onopen = function () { ws.send(pack(0x10, str('MQTT').concat([4, 2, 0, 50], str('mw3' + Math.random().toString(36).slice(2, 14))))); };
-      ws.onmessage = function (e) {
+      ws.onmessage = function (e) { self.mute = 0;
         var a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b;
         while (buf.length > 1) { var n = 0, m = 1, i = 1, c; do { if (i >= buf.length) return; c = buf[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); if (buf.length < i + n) return; self.packet(buf[0], buf.subarray(i, i + n)); buf = buf.slice(i + n); }
       };
-      ws.onclose = ws.onerror = function () { clearTimeout(kill); clearInterval(self.ping); var was = self.up; self.up = false; if (was) self.onUp(self); if (ws !== self.ws || self.dead) return; self.ws = null; self.back = Math.min(20000, self.back * 1.7); setTimeout(function () { self.open(); }, self.back); };
+      ws.onclose = ws.onerror = function () { clearTimeout(kill); clearInterval(self.ping); var was = self.up; self.up = false; if (was) self.onUp(self); if (ws !== self.ws || self.dead) return; self.ws = null; self.back = Math.min(self.ok ? 5000 : 20000, self.back * 1.7);   /* 한 번이라도 되던 곳은 5초 안에 다시 붙는다 */ setTimeout(function () { self.open(); }, self.back); };
     },
     packet: function (h, d) {
-      var t = h >> 4, self = this; if (t === 2) { if (d[1] !== 0) { this.ws.close(); return; } this.subs.forEach(function (s, i) { self.ws.send(pack(0x82, [0, i + 1].concat(str(s), [0]))); }); this.n = this.subs.length; this.ping = setInterval(function () { try { self.ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 25000); }
-      else if (t === 9) { if (--this.n <= 0) { this.up = true; this.back = 1500; this.onUp(this); } }
+      var t = h >> 4, self = this; if (t === 2) { if (d[1] !== 0) { this.ws.close(); return; } this.subs.forEach(function (s, i) { self.ws.send(pack(0x82, [0, i + 1].concat(str(s), [0]))); }); this.n = this.subs.length; clearInterval(this.ping); this.mute = 0; /* 세 번 물어도 아무 소식이 없으면 끊긴 줄 모르는 연결이다: 닫고 다시 붙는다 */ this.ping = setInterval(function () { try { if (++self.mute > 3) { self.ws.close(); return; } self.ws.send(new Uint8Array([0xC0, 0])); } catch (e) {} }, 10000); }
+      else if (t === 9) { if (--this.n <= 0) { this.up = this.ok = true; this.back = 1500; this.onUp(this); } }
       else if (t === 3) { var l = d[0] << 8 | d[1], tp = dec.decode(d.subarray(2, 2 + l)), j; try { j = JSON.parse(dec.decode(d.subarray(2 + l))); } catch (e) { return; } this.onMsg(j, this, tp); }
     },
     pub: function (topic, obj) { if (!this.up) return; try { if (this.ws.bufferedAmount > 200000) return; this.ws.send(pack(0x30, str(topic), enc.encode(JSON.stringify(obj)))); } catch (e) {} },
@@ -36,7 +36,7 @@
 
   // ───── 방장 쪽 ─────
   MW.HostNet = function (host, onStat) {
-    var b = base(host.code), self = this; this.host = host; this.b = b; this.t = 0; this.it = 0; this.tvs = {}; this.boss = host.tb; this.bossT = Date.now(); this.st = onStat;
+    var b = base(host.code), self = this; this.host = host; this.b = b; this.t = 0; this.it = 0; this.tvs = {}; this.re = {}; this.nm = {}; this.nmT = 0; this.boss = host.tb; this.bossT = Date.now(); this.st = onStat;
     this.L = all([b + '/c'], function (m, br) { self.msg(m, br); }, function () { onStat && onStat(self.ups()); });
   };
   MW.HostNet.prototype = {
@@ -48,21 +48,31 @@
     screens: function () { return Object.keys(this.tvs).length; },
     ups: function () { return this.L.filter(function (l) { return l.up && l.url !== 'local'; }).length; },
     msg: function (m, br) {
-      var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (m.k === 'l') { if (h.P[id] && !h.P[id].off) { h.P[id].off = 1; h.on('players'); } return; } if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
+      var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (m.z !== undefined) { br.zs = br.zs || {}; br.zs[id] = [m.z, br.seen]; } if (m.k === 'l') { if (h.P[id] && !h.P[id].off) { h.P[id].off = 1; h.on('players'); } return; } if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
       if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); if (m.tv) { var nw = !this.tvs[id]; this.tvs[id] = { t: Date.now(), br: br }; this.lead(id); if (id === this.boss) this.bossT = Date.now(); br.pub(b + '/p/' + id, this.ros(id)); if (nw && this.st) this.st(this.ups()); } return; }
       if (m.k === 'o') { this.order(id, m); return; }
       if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
       p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now(); if (p.off) { p.off = 0; h.on('players'); }
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
-      br.pub(b + '/p/' + id, h.me(p));
+      this.reply(id, br, m.k === 'j');
     },
+    /* 학생에게 보내는 답은 1초에 네 번까지만. 그 사이에 온 것은 모아서 한 번에 답한다 (느린 중계소가 더 밀리지 않게) */
+    reply: function (id, br, now1) { var r = this.re[id] = this.re[id] || { t: 0 }, now = Date.now(); r.br = br; if (now1 || now - r.t >= 250 || now < r.t) { r.t = now; r.w = 0; var p = this.host.P[id]; if (p) br.pub(this.b + '/p/' + id, this.host.me(p)); } else r.w = 1; },
+    replies: function () { var R = this.re, now = Date.now(), self = this; Object.keys(R).forEach(function (k) { if (R[k].w && now - R[k].t >= 250) self.reply(k, R[k].br); }); },
+    /* 병사 이름은 새로 나온 2초 동안과 3초에 한 번만 보낸다. 나머지는 0으로 비우고 받는 쪽이 기억한 이름을 쓴다 */
+    slim: function (s) {
+      var N = this.nm, M = {}, now = Date.now(), all = now - this.nmT >= 3000 || now < this.nmT || s.s !== this.nmS; if (all) this.nmT = now; this.nmS = s.s;
+      s.u = s.u.map(function (a) { if (!a[9]) return a; var o = N[a[0]]; if (!o || o[0] !== a[9]) o = [a[9], now]; M[a[0]] = o; if (all || now - o[1] < 2000) return a; a = a.slice(); a[9] = 0; return a; }); this.nm = M; s.b = this.no = (this.no || 0) + 1; return s;
+    },
+    /* 중계소가 밀리면 전장 소식을 줄여서 답이 먼저 지나가게 한다: 넷 중 하나 넘게 '밀린다'고 하면 2.5초마다 절반으로(1초에 한 번까지), 20초 동안 조용하면 다시 두 배로 */
+    jam: function (l) { var now = Date.now(), a = 0, b = 0, Z = l.zs || {}; Object.keys(Z).forEach(function (k) { if (now - Z[k][1] > 9000) { delete Z[k]; return; } a++; if (Z[k][0]) b++; }); l.dv = l.dv || 1; if (b > a / 4) { l.zok = now; if (now - (l.zt || 0) > 2500) { l.zt = now; l.dv = Math.min(4, l.dv * 2); } } else if (l.dv > 1 && now - Math.max(l.zok || 0, l.zt || 0) > 20000) { l.zt = now; l.dv /= 2; } return l.dv; },
     /* 13초 넘게 소식이 없으면 끊긴 학생으로 표시한다. 선생님 컴퓨터가 잠들었다 깨면 다시 센다 */
     check: function () {
       var h = this.host, now = Date.now(), slept = this.ck && now - this.ck > 5000, ch = 0; if (this.ck && now - this.ck < 1000) return; this.ck = now;
       h.list().forEach(function (p) { if (slept) { p.seen = now; return; } if (!p.off && now - p.seen > 13000) { p.off = 1; ch = 1; } }); if (ch) h.on('players');
       var T = this.tvs, gone = 0; Object.keys(T).forEach(function (k) { if (slept) T[k].t = now; else if (now - T[k].t > 13000) { delete T[k]; gone = 1; } }); if (gone && this.st) this.st(this.ups());
     },
-    tick: function (dt) { this.check(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, j; if (this.screens() && (j = JSON.stringify([this.boss, this.ros()])) !== this.rj) { var self = this; this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, self.ros(k)); }); } if (i) this.it = 5; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 40000) { s = s || h.snap(); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
+    tick: function (dt) { this.check(); this.replies(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, j; if (this.screens() && (j = JSON.stringify([this.boss, this.ros()])) !== this.rj) { var self = this; this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, self.ros(k)); }); } if (i) this.it = 5; var N = this, tk = this.tk = (this.tk || 0) + 1; this.L.forEach(function (l) { if (l.up && l.seen && now - l.seen < 20000) { if (live && tk % N.jam(l)) { if (i) l.pub(b + '/h', h.info()); return; } s = s || N.slim(h.snap()); l.pub(b + '/h', s); if (i) l.pub(b + '/h', h.info()); } }); },
     send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
     close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
   };
@@ -70,25 +80,59 @@
   // ───── 학생·두 번째 화면 쪽 ─────
   MW.pid = function (code) { var k = 'mw3-pid-' + code, v; try { v = sessionStorage.getItem(k) || localStorage.getItem(k); } catch (e) {} if (!v) { v = ''; while (v.length < 12) v += 'abcdefghijkmnpqrstuvwxyz23456789'[Math.floor(Math.random() * 32)]; try { sessionStorage.setItem(k, v); localStorage.setItem(k, v); } catch (e) {} } return v; };
   MW.ClientNet = function (code, cb, tv) {
-    this.code = code; this.tv = tv ? 1 : undefined; this.b = base(code); this.cb = cb; this.id = MW.pid(tv ? 'tv' + code : code); this.pend = []; this.seq = 0; this.me = null; this.name = null; this.last = 0; this.dead = false; this.connect(); var self = this;
-    this.iv = setInterval(function () { self.beat(); }, 600);
+    this.code = code; this.tv = tv ? 1 : undefined; this.b = base(code); this.cb = cb; this.id = MW.pid(tv ? 'tv' + code : code); this.pend = []; this.seq = 0; this.me = null; this.name = null; this.last = 0; this.dead = false; this.bad = {}; this.rtt = 400; this.connect(); var self = this;
+    this.iv = setInterval(function () { self.beat(); }, 300);
   };
   MW.ClientNet.prototype = {
-    connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id, tv: self.tv }); }); },
+    connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.stop(); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id, tv: self.tv }); }); },
+    /* 이 중계소를 쓰기로 한다 */
+    take: function (br) { var now = Date.now(); this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); this.L = [br]; this.stop(); this.chT = this.mT = now; this.win = []; this.rto = 0; this.sick = 0; this.next = now + 6000 + Math.random() * 6000; if (this.name) this.join(this.name, this.side); },
     msg: function (m, br) {
-      if (this.dead || !m) return; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); if (this.name) this.join(this.name, this.side); } if (br !== this.ch) return; this.last = this.got = Date.now();
-      if (m.k === 'm') { var q = m.q; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); m.at = Date.now(); this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
-      if (m.k === 'who' && this.name) { this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
+      if (this.dead || !m) return; var now = Date.now(), pr = this.pr; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.take(br); } if (br !== this.ch) { if (pr) this.trial(m, br); return; } if (now - this.last > 3000) { this.sT = 0; if (this.pT) this.pT = now; } /* 끊겼다 돌아온 시간은 '답이 늦음'으로 치지 않는다 */ this.last = this.got = now;
+      if (m.k === 's') { this.fill(m); if (m.b) { this.win.push([now, m.b]); while (this.win.length && now - this.win[0][0] > 6000) this.win.shift(); } }
+      if (m.k === 'm') { this.mT = now; var q = m.q, s0 = this.sT; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); if (s0 && q >= this.sQ) { this.rtt = this.rtt * .7 + Math.min(8000, now - s0) * .3; this.sT = 0; this.rto = 0; } if (!this.pend.length) this.pT = 0; else if (q > (this.q0 || 0)) this.pT = now; this.q0 = q; m.at = now; this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
+      if (m.k === 'who' && this.name) { this.mT = now; this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
     },
-    join: function (n, s) { this.name = n; this.side = s; if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero }); },
-    ev: function (a) { this.pend.push([++this.seq].concat(a)); this.flush(); },
+    /* 이름이 비어 온 병사(0)는 기억해 둔 이름을 채운다 */
+    fill: function (m) { var N = m.s === this.nmS && this.nm || {}, M = {}; this.nmS = m.s; (m.u || []).forEach(function (a) { if (a[9] === 0) a[9] = N[a[0]] || ''; if (a[9]) M[a[0]] = a[9]; }); this.nm = M; },
+    join: function (n, s) { this.name = n; this.side = s; this.jT = Date.now(); if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero }); },
+    ev: function (a) { this.pend.push([++this.seq].concat(a)); if (!this.pT) this.pT = Date.now(); this.flush(); },
     /* 옆 반 큰 화면의 별똥별(u)·작전 시간(t) */
     order: function (a, s) { if (this.ch) this.ch.pub(this.b + '/c', { k: 'o', p: this.id, a: a, s: s }); },
-    flush: function () { if (this.ch && this.pend.length) this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: this.pend.slice(0, 20) }); },
-    beat: function () { var now = Date.now(); this.n = (this.n || 0) + 1; if (this.ch) { if (now - this.last > 9000) { this.cb({ k: 'lost' }); this.connect(); return; } if (this.pend.length) this.flush(); else if (this.n % 7 === 0) this.ch.pub(this.b + '/c', { k: this.name ? 'b' : 'w', p: this.id, tv: this.tv }); } else { var b = this.b, id = this.id, tv = this.tv; if (this.n % 3 === 1) this.L.forEach(function (l) { l.up && l.pub(b + '/c', { k: 'w', p: id, tv: tv }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } } },
+    flush: function () { if (this.ch && this.pend.length) { var now = Date.now(), l = this.pend.slice(0, 20); this.fT = now; if (!this.sT) { this.sT = now; this.sQ = l[l.length - 1][0]; } this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: l, z: this.late() }); } },
+    /* 지금 중계소가 괜찮은지. 0 좋음, 1 밀림(소식이 반 넘게 빠지거나 답이 늦음), 2 멈춤(답이나 소식이 아예 안 옴) */
+    ill: function (now) {
+      var W = this.win, n = W.length, wait = this.name && this.pT ? now - this.pT : 0; if (!this.ch.up && now - this.last > 1000 || now - this.last > 3000 || wait > 4500 || this.name && now - this.mT > (this.me ? 10000 : 4000)) return 2;
+      if (wait > 2500 || this.rtt > 2500) return 1; if (n > 1) { var r = W[n - 1][1] - W[0][1]; if (r >= 10 && (n - 1) / r < .5) return 1; } return 0;
+    },
+    /* 선생님 화면에 알리는 '밀려요': 옮길 만큼 나쁘지 않아도 답이 1.2초 넘게 걸리면 알린다 */
+    late: function () { return this.sick || this.rtt > 1200 || this.pT && Date.now() - this.pT > 1200 ? 1 : 0; },
+    /* 다른 중계소를 알아본다. 지금 것은 새것이 나을 때까지 그대로 쓴다. 모두 한꺼번에 옮겨 가지 않게 때를 조금씩 다르게 한다 */
+    seek: function (now) {
+      var self = this, id = this.id, b = this.b, tv = this.tv, cur = this.ch.url, l = MW.BROKERS.filter(function (u) { return u !== cur && !(now - self.bad[u] < 45000); }); if (!l.length) l = MW.BROKERS.filter(function (u) { return u !== cur; }); if (!l.length) return;
+      this.pr = { t: now, n0: this.win.length ? this.win[this.win.length - 1][1] : 0, L: l.map(function (u) { return new Mqtt(u, [b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && self.pr) { br.askT = Date.now(); br.pub(b + '/c', { k: 'w', p: id, tv: tv }); } }); }) };
+    },
+    trial: function (m, br) {
+      if (this.pr.L.indexOf(br) < 0) return; var now = Date.now(); if (m.k === 'i' && br.askT) { br.ans = br.ans || now - br.askT; } if (m.k === 's' && m.b) { br.b0 = br.b0 || [now, m.b, 0]; br.b1 = m.b; br.b0[2]++; }
+      if (!br.ans || br.ans > 2500) return; var ill = this.ill(now); if (ill < 2) { /* 밀리기만 하는 때에는 2초쯤 견주어 보고 나을 때만 옮긴다 */ if (!br.b0 || now - br.b0[0] < 1800) return; var t0 = br.b0[0], mine = this.win.filter(function (w) { return w[0] >= t0; }).length; if (this.rtt < 2500 && br.b0[2] < mine * 1.4 + 1) return; }
+      this.bad[this.ch.url] = now; this.pr.L = this.pr.L.filter(function (l) { return l !== br; }); this.rtt = Math.min(2000, br.ans); this.sT = 0; if (this.pT) this.pT = now; this.last = this.got = now; var old = this.ch; this.L = [old]; this.take(br); this.flush(); if (!this.pend.length && !this.name) this.ch.pub(this.b + '/c', { k: 'w', p: this.id, tv: this.tv }); this.moved = (this.moved || 0) + 1;
+    },
+    stop: function () { if (this.pr) { this.pr.L.forEach(function (l) { l.close(); }); this.pr = null; } },
+    beat: function () {
+      var now = Date.now(), c = this.b + '/c', b, id = this.id, tv = this.tv; this.n = (this.n || 0) + 1;
+      if (this.ch) {
+        if (now - this.last > 9000 && (!this.pr || now - this.pr.t > 6000)) { this.cb({ k: 'lost' }); this.connect(); return; }
+        /* 답이 없으면 다시 보낸다. 늦는 만큼 기다렸다 보내고, 보낼 때마다 더 기다린다 (최대 4초) */
+        if (this.pend.length) { if (!this.rto) this.rto = Math.max(700, Math.min(3000, this.rtt * 2.2)); if (now - this.fT >= this.rto) { this.rto = Math.min(4000, this.rto * 1.7); this.flush(); } }
+        else if (this.n % 14 === 0) this.ch.pub(c, { k: this.name ? 'b' : 'w', p: id, tv: tv, z: this.late() });
+        if (this.name && !this.me && now - this.jT > 2000) this.join(this.name, this.side);
+        if (this.ch.url === 'local') return; var ill = this.ill(now); this.sick = ill; if (this.pr) { if (now - this.pr.t > 12000 || !ill) { this.stop(); this.next = now + 5000 + Math.random() * 5000; } return; }
+        if (!ill) { this.go = 0; return; } if (!this.go || ill > 1 && this.go > now + 1200) this.go = now + Math.random() * (ill > 1 ? 1200 : 5000); if (now >= this.go && (now >= this.next || ill > 1 && now >= this.chT + 4000)) { this.go = 0; this.seek(now); }
+      } else { if (this.n % 6 === 1) this.L.forEach(function (l) { l.up && l.pub(c, { k: 'w', p: id, tv: tv }); }); if (now - this.t0 > 12000) { this.cb({ k: 'none', up: this.L.some(function (l) { return l.up && l.url !== 'local'; }) }); if (now - this.t0 > 30000) this.connect(); } }
+    },
     /* 선생님 화면에서 마지막으로 소식이 온 뒤 지난 시간(ms), 그리고 내 인터넷이 살아 있는지 */
     quiet: function () { return this.got ? Date.now() - this.got : 0; },
     up: function () { return this.ch ? this.ch.up : this.L.some(function (l) { return l.up && l.url !== 'local'; }); },
-    close: function () { if (this.ch && this.name) this.ch.pub(this.b + '/c', { k: 'l', p: this.id }); this.dead = true; clearInterval(this.iv); this.L.forEach(function (l) { l.close(); }); }
+    close: function () { if (this.ch && this.name) this.ch.pub(this.b + '/c', { k: 'l', p: this.id }); this.dead = true; clearInterval(this.iv); this.stop(); this.L.forEach(function (l) { l.close(); }); }
   };
 })(window.MW);
