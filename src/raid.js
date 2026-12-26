@@ -1,12 +1,13 @@
 /* 배틀수학 — 보스전 규칙. 별 모으기 → 다 함께 돌격 → 보스의 큰 공격(10초 방패 문제) → 마무리 공격, 이것을 세 번 되풀이한다.
-   첫째·둘째는 군단의 중간보스(판마다 바뀐다), 셋째는 마왕 곰. 놓친 중간보스의 남은 힘만큼 마왕 곰이 조금 세진다.
+   한 반 팀전·반 대항전에서는 첫째·둘째가 군단의 중간보스(판마다 바뀐다), 셋째가 마왕 곰. 놓친 중간보스의 남은 힘만큼 마왕 곰이 조금 세진다.
+   혼자 하기·협동전에서는 고른 군단의 보스 하나와 끝까지 싸운다. 별은 '별 모으기' 때만 모을 수 있다.
    방장 기기에서만 돌아간다. 자리는 보스전 전장의 실제 위치(x: 왼쪽 우리 진영 -17 … 마왕 9.5) */
 (function (MW) {
   'use strict';
   var U = MW.UNITS, D = MW.D;
   var C = MW.RAID = {
     ready: 3.4, cheer: 3.2, gather: [30, 22, 22], fight: 11, shield: 12.7, after: 9, last: 13, show: 1.5,   /* 단계마다 걸리는 시간(초). show 는 방패 문제가 나오기 전 알림, 마지막 1.2초는 늦게 온 답을 기다린다 */
-    ref: 74, k: [15, 27, 25], esc: .25, keep: .06, base: -.3, swing: 2.6, rage: 1.9, hit: .1, hard: .95, stun: 5, goal: 2, crowd: .61, front: 5.1, camp: -5.4, X0: -18, XW: 30
+    ref: 74, k: [15, 27, 23.5], one: [0, 15, 33, 59], late: 1.5, esc: .25, keep: .06, base: -.3, swing: 2.6, rage: 1.9, hit: .1, hard: .95, stun: 5, goal: 2, crowd: .61, front: 5.1, camp: -5.4, X0: -18, XW: 30
   };
   /* 별값이 같으면 힘도 같다: [공격, 체력]. 방패 친구는 튼튼하고, 멀리서 쏘는 친구는 세게 친다 */
   var RA = { bear: [1, 1.1], squirrel: [1.2, .75], cat: [1.15, .8], dino: [1.05, 1], slime: [.75, 1.7], robot: [.8, 1.6], penguin: [1.15, .8], bunny: [1.2, .75], kid: [1.05, 1], fairy: [.9, .9], chick: [1.1, 1.05] };
@@ -21,6 +22,10 @@
   Raid.prototype = {
     boss: function () { return U[this.q[this.no - 1]] || U.boss; },
     per: function () { return clamp(Math.floor(84 / Math.max(1, this.h.live().length)), 1, 10); },
+    rounds: function () { return this.q.length; }, last: function () { return this.no >= this.q.length; },
+    /* 지난번 보스와 이어서 싸우나 / 이 보스가 마지막 보스인가 */
+    cont: function () { return this.no > 1 && this.q[this.no - 2] === this.q[this.no - 1]; }, fin: function () { return this.q[this.no - 1] === this.q[this.q.length - 1]; },
+    /* 화면에 보내는 보스 번호: 같은 보스는 끝까지 같은 번호 */ bid: function () { return this.q.indexOf(this.q[this.no - 1]) + 1; },
     fighting: function () { return this.ph === 2 || this.ph === 4; },
     /* 모으기를 시작할 때마다 모든 학생의 대표 캐릭터가 공짜로 함께 선다: 별이 없어도 빠지는 친구가 없다 */
     heroes: function () { var self = this; this.h.live().forEach(function (p, i) { if (!self.u.some(function (a) { return a.o === p.id && a.hero; })) self.add(p, U[p.h] && U[p.h].cost ? p.h : D.SHOP_ORDER[i % 11], 20, 1); }); },
@@ -46,24 +51,25 @@
     },
     /* 돌격! 쓰지 않은 별도 저절로 병사가 되어 함께 간다 */
     charge: function () {
-      var h = this.h, self = this, L = h.live(), n = Math.max(1, L.length), A;
+      var h = this.h, self = this, L = h.live(), n = Math.max(1, L.length), A, was = this.n, one = this.q[0] === this.q[this.q.length - 1], v;
       L.forEach(function (p) { for (var i = 0; i < 6 && p.g >= 10; i++) { var t = 'bear'; D.SHOP_ORDER.forEach(function (k) { if (U[k].cost <= p.g && U[k].cost > U[t].cost) t = k; }); p.g -= U[t].cost; p.sm++; self.add(p, t, U[t].cost); } });
       /* 보스의 힘은 지금 있는 학생 수에 맞춘다. 첫 돌격 때는 우리 반이 문제를 푸는 빠르기도 함께 보아, 어느 학년이든 끝까지 팽팽하게 한다 */
-      if (!this.n) { A = this.u.reduce(function (s, a) { return s + a.c; }, 0) / n; this.B = n * C.ref * (C.base + (1 - C.base) * clamp(A / C.ref, .4, 2.6)); } else if (n !== this.n) this.B *= n / this.n;
-      this.mx = this.hp = this.B * C.k[this.no - 1] * (n < 4 ? .46 + .13 * n : 1) * (this.no === 3 ? 1 + C.esc * this.esc : 1);
+      if (!this.n) { A = this.u.reduce(function (s, a) { return s + a.c; }, 0) / n; this.B = (1 - .08 * ((h.cfg || {}).ease || 0)) * n * C.ref * (C.base + (1 - C.base) * clamp(A / C.ref, .4, 2.6)); } else if (n !== this.n) this.B *= n / this.n;
+      if (this.cont()) { v = this.hp / this.mx; this.mx *= n / was; this.hp = this.mx * v; }
+      else this.mx = this.hp = this.B * (one ? C.one[this.q.length] : C.k[this.no - 1]) * (n < 4 ? this.q.length < 3 ? .72 + .07 * n : .4 + .15 * n : 1) * (this.last() ? 1 + C.esc * this.esc : 1);
       this.n = n; this.form(1);
     },
     go: function (ph) {
       var self = this, h = this.h; this.ph = ph;
-      if (ph === 1) { this.t = C.gather[this.no - 1]; this.stun = this.dead = 0; this.mx = this.hp = 1; this.en = 1.7; this.heroes(); this.u.forEach(function (a) { a.hp = Math.min(a.mx, a.hp + a.mx * .4); }); this.form(0); }
-      else if (ph === 2) { this.t = C.fight; this.bt = 3; this.charge(); h.log(this.no === 3 ? '마왕 곰이 화났다! 마지막 돌격!' : '모두 돌격!', 0); }
+      if (ph === 1) { this.t = C.gather[this.no - 1]; this.stun = this.dead = 0; if (!this.cont()) { this.mx = this.hp = 1; this.en = 1.7; } this.heroes(); this.u.forEach(function (a) { a.hp = Math.min(a.mx, a.hp + a.mx * .4); }); this.form(0); }
+      else if (ph === 2) { this.t = C.fight; this.bt = 3; this.charge(); h.log(this.last() ? D.josa(this.boss().name, '이', '가') + ' 화났다! 마지막 돌격!' : '모두 돌격!', 0); }
       else if (ph === 3) { this.t = C.shield; this.cnt = 0; this.sd = {}; this.goal = Math.max(3, Math.round(h.live().length * C.goal)); }
-      else if (ph === 4) { this.t = this.no === 3 ? C.last : C.after; this.bt = 2; }
+      else if (ph === 4) { this.t = this.last() ? C.last : C.after; this.bt = 2; }
       h.on('phase', ph);
     },
     /* 큰 공격: 방패가 덜 찬 만큼 모두 다친다. 가득 차면 하나도 안 다치고 보스가 어지러워진다 */
     boom: function () {
-      var s = Math.min(1, this.cnt / this.goal), v = (1 - s) * C.hard * (this.no === 3 ? 1.1 : 1); this.u.forEach(function (a) { a.hp -= a.mx * v; }); this.big = [this.big[0] + 1, Math.floor(s * 100)]; if (s >= 1) this.stun = C.stun; this.b++; this.bg = 0;
+      var s = Math.min(1, this.cnt / this.goal), v = (1 - s) * C.hard * (this.last() ? 1.1 : 1); this.u.forEach(function (a) { a.hp -= a.mx * v; }); this.big = [this.big[0] + 1, Math.floor(s * 100)]; if (s >= 1) this.stun = C.stun; this.b++; this.bg = 0;
       this.h.log(s >= 1 ? '완벽 방어! ' + D.josa(this.boss().name, '이', '가') + ' 어지러워요!' : '방패 ' + Math.floor(s * 100) + '%로 막았다!', s >= .5 ? 0 : 1); this.sweep(); this.go(4);
     },
     sweep: function () { this.u = this.u.filter(function (a) { return a.hp > 0; }); },
@@ -71,7 +77,7 @@
     save: function () { var o = {}, self = this; Object.keys(this).forEach(function (k) { if (k !== 'h') o[k] = self[k]; }); return o; },
     end: function (r) { if (this.r) return; this.r = r; this.h.on('raid', r); },
     step: function (dt) {
-      if (this.r) return; var self = this, P = 0, K = 1, sp = this.ph === 2 || this.ph === 4 ? 6.4 : 7.5, end = this.no === 3, low = this.ph === 2 && !(end && this.n < 4) ? this.mx * C.keep : 0; this.t -= dt; this.en = Math.max(0, this.en - dt); this.stun = Math.max(0, this.stun - dt);
+      if (this.r) return; var self = this, P = 0, K = 1, sp = this.ph === 2 || this.ph === 4 ? 6.4 : 7.5, end = this.last(), low = this.ph === 2 && !(end && this.n < 4) ? this.mx * C.keep : 0; this.t -= dt; this.en = Math.max(0, this.en - dt); this.stun = Math.max(0, this.stun - dt);
       /* 병사가 아주 많으면 서로 걸려서 힘이 조금씩 덜 붙는다: 한 번 앞섰다고 싸움이 싱겁게 끝나지 않는다 */
       if (this.fighting()) { this.u.forEach(function (a) { P += a.pw * (.5 + .5 * a.hp / a.mx); }); K = Math.pow(clamp(P / this.B, .25, 6), -C.crowd); }
       this.u.forEach(function (a) {
@@ -79,18 +85,21 @@
         a.m = 1; a.g = 1; a.cd -= dt; if (a.cd > 0) return; var c = U[a.t].cd; a.cd += c; a.a = (a.a + 1) % 100; /* 돌격 때는 마지막 힘이 남는다: 큰 공격과 방패 문제를 건너뛰지 않게 */ var v = Math.min(self.hp, a.pw * c * K * (self.stun > 0 ? 1.4 : 1)); self.hp = Math.max(Math.min(self.hp, low), self.hp - v); self.d[a.o] = (self.d[a.o] || 0) + v;
         if (a.t === 'fairy') { var w = null; self.u.forEach(function (b) { if (b.hp < b.mx && (!w || b.hp / b.mx < w.hp / w.mx)) w = b; }); if (w) w.hp = Math.min(w.mx, w.hp + a.c * 2); }
       });
-      if (this.hp <= .5 && this.fighting() && !this.dead) { this.hp = 0; if (end) { this.end(1); return; } this.dead = 1; this.stun = 0; this.t = Math.min(this.t, C.cheer); this.h.log(D.josa(this.boss().name, '을', '를') + ' 물리쳤다!', 0); }
+      if (this.hp <= .5 && this.fighting() && !this.dead) { this.hp = 0; if (this.fin()) { this.end(1); return; } this.dead = 1; this.stun = 0; this.t = Math.min(this.t, C.cheer); this.h.log(D.josa(this.boss().name, '을', '를') + ' 물리쳤다!', 0); }
       if (this.fighting() && !this.dead && this.stun <= 0 && (this.bt -= dt) <= 0) this.swing();
+      if (this.ph === 4 && !this.u.length) this.t = Math.min(this.t, 1.5);   /* 병사가 다 쓰러졌으면 빈 전장을 보며 기다리지 않는다 */
       if (this.t > 0) return;
-      if (this.ph === 0) this.go(1); else if (this.ph === 1) this.go(2); else if (this.ph === 2) this.go(3); else if (this.ph === 3) this.boom(); else if (!end) { if (!this.dead) { this.esc += this.hp / this.mx; this.h.log(D.josa(this.boss().name, '이', '가') + ' 도망갔다! 마왕 곰이 조금 세졌다!', 1); } this.no++; this.go(1); } else this.end(2);
+      if (this.ph === 0) this.go(1); else if (this.ph === 1) this.go(2); else if (this.ph === 2) this.go(3); else if (this.ph === 3) this.boom(); else if (!end) { if (!this.dead && !this.fin()) { this.esc += this.hp / this.mx; this.h.log(D.josa(this.boss().name, '이', '가') + ' 도망갔다! 마왕 곰이 조금 세졌다!', 1); } this.no++; this.go(1); } else this.end(2);
     },
     /* 보스의 반격: 맨 앞에 선 병사들이 나누어 맞는다. 다람쥐는 자주 조금씩, 슬라임은 가끔 세게 */
-    swing: function () { var l = this.u.filter(function (a) { return a.m === 1; }).sort(function (a, b) { return b.x - a.x; }), n = Math.max(1, Math.ceil(l.length * .3)), w = this.boss().sw, v = this.B * 10 * C.hit * w[1] / n; this.bt = (this.no === 3 ? C.rage : C.swing) * w[0]; if (!l.length) return; this.b = (this.b + 1) % 100; this.bg = l[Math.floor(Math.random() * Math.min(n, l.length))].i; l.slice(0, n).forEach(function (a) { a.hp -= v; }); this.sweep(); },
+    swing: function () { var l = this.u.filter(function (a) { return a.m === 1; }).sort(function (a, b) { return b.x - a.x; }), n = Math.max(1, Math.ceil(l.length * .3)), w = this.boss().sw, v = this.B * 10 * C.hit * w[1] / n; this.bt = (this.last() ? C.rage : C.swing) * w[0]; if (!l.length) return; this.b = (this.b + 1) % 100; this.bg = l[Math.floor(Math.random() * Math.min(n, l.length))].i; l.slice(0, n).forEach(function (a) { a.hp -= v; }); this.sweep(); },
     /* 다른 친구보다 별이 많이 적은 학생은 조용히 조금 더 받는다 */
     boost: function (p) { var g = this.got, l = this.h.live(); if (l.length < 4 || this.ph < 2 && this.no < 2) return 1; var a = l.map(function (q) { return g[q.id] || 0; }).sort(function (x, y) { return x - y; }), m = a[Math.floor(a.length / 2)], r = m ? (g[p.id] || 0) / m : 1; return r < .4 ? 1.6 : r < .65 ? 1.3 : 1; },
     event: function (p, e) {
       var k = e[1], h = this.h; if (this.r) return;
       if (k === 'a') {
+        /* 별은 '별 모으기' 때만 모은다. 끝나기 직전에 낸 답이 조금 늦게 와도 받아 준다 */
+        if (this.ph !== 1 && !(this.ph === 2 && this.t > C.fight - C.late)) return;
         var diff = D.DIFF[e[3]] ? e[3] : 'low', ok = e[2] === 1 ? 1 : e[2] === 2 ? 2 : 0, unit = String(e[4] || '').slice(0, 12), L = p.log[unit] || (D.UNIT_MAP[unit] ? p.log[unit] = [0, 0] : [0, 0]), now = Date.now(); if (ok) { var vt = Math.max((p.lastA || 0) + 200, now - 6000); if (vt > now) return; p.lastA = vt; }
         if (!ok) { p.no++; p.st = 0; L[1]++; return; } p.ok++; L[0]++; if (ok === 2) { p.no++; L[1]++; } p.st = ok === 1 ? p.st + 1 : 0; p.best = Math.max(p.best, p.st);
         var g = Math.round((ok === 2 ? D.DIFF[diff].coin * .5 : D.starGain(diff, p.st) * (e[6] === 1 || e[6] === 2 ? 1.5 : 1)) * this.boost(p)); p.g += g; this.got[p.id] = (this.got[p.id] || 0) + g;
@@ -103,11 +112,11 @@
     /* 용사 점수: 내 병사가 준 피해 + 내가 만든 방패 */
     score: function (id) { return (this.d[id] || 0) + (this.s[id] || 0) * this.B / Math.max(1, this.n) * 3.7; },
     units: function () {
-      var self = this, e = this.en / 1.7, T = MW.TY, px = function (x) { return Math.round((x - C.X0) / C.XW * 1000); }, l = this.u.map(function (a) { return [a.i, T.indexOf(a.t), 1, px(a.x), Math.round(a.z * 50), Math.max(1, Math.round(a.hp / a.mx * 100)), a.a, a.m, a.m === 1 ? self.no : 0, a.n, Math.round(a.c / (a.hero ? 20 : U[a.t].cost) * 10), 0]; });
-      /* 보스는 성문에서 걸어 나온다 */ if (this.r !== 1 && !this.dead) l.unshift([this.no, T.indexOf(this.boss().id), 4, px(9.5 + 5.5 * e), Math.round(15 - 230 * e), Math.max(1, Math.round(this.hp / this.mx * 100)), this.b, e > 0 ? 0 : this.stun > 0 ? 3 : 2, this.bg, '', 30, 0]); return l;
+      var self = this, e = this.en / 1.7, T = MW.TY, px = function (x) { return Math.round((x - C.X0) / C.XW * 1000); }, l = this.u.map(function (a) { return [a.i, T.indexOf(a.t), 1, px(a.x), Math.round(a.z * 50), Math.max(1, Math.round(a.hp / a.mx * 100)), a.a, a.m, a.m === 1 ? self.bid() : 0, a.n, Math.round(a.c / (a.hero ? 20 : U[a.t].cost) * 10), 0]; });
+      /* 보스는 성문에서 걸어 나온다 */ if (this.r !== 1 && !this.dead) l.unshift([this.bid(), T.indexOf(this.boss().id), 4, px(9.5 + 5.5 * e), Math.round(15 - 230 * e), Math.max(1, Math.round(this.hp / this.mx * 100)), this.b, e > 0 ? 0 : this.stun > 0 ? 3 : 2, this.bg, '', 30, 0]); return l;
     },
-    /* [체력%, 남은 초, 결과, 출제 단원, 약한 단원인가, 단계, 남은 시간(0.1초), 몇 번째 돌격, 방패 수, 방패 목표, 큰 공격 번호, 그때 방패%, 병사 수, 어지러움, 보스 종류, 물리쳤나, 놓친 보스가 있나] */
-    pack: function () { return [Math.ceil(this.hp / this.mx * 100), Math.max(0, Math.ceil(this.t)), this.r, this.k, this.w ? 1 : 0, this.ph, Math.max(0, +this.t.toFixed(1)), this.no, this.cnt, this.goal, this.big[0], this.big[1], this.u.length, this.stun > 0 ? 1 : 0, MW.TY.indexOf(this.boss().id), this.dead, this.esc > 0 ? 1 : 0]; }
+    /* [체력%, 남은 초, 결과, 출제 단원, 약한 단원인가, 단계, 남은 시간(0.1초), 몇 번째 돌격, 방패 수, 방패 목표, 큰 공격 번호, 그때 방패%, 병사 수, 어지러움, 보스 종류, 물리쳤나, 놓친 보스가 있나, 돌격 횟수, 지난번 보스와 이어서 싸우나] */
+    pack: function () { return [Math.ceil(this.hp / this.mx * 100), Math.max(0, Math.ceil(this.t)), this.r, this.k, this.w ? 1 : 0, this.ph, Math.max(0, +this.t.toFixed(1)), this.no, this.cnt, this.goal, this.big[0], this.big[1], this.u.length, this.stun > 0 ? 1 : 0, MW.TY.indexOf(this.boss().id), this.dead, this.esc > 0 ? 1 : 0, this.rounds(), this.cont() ? 1 : 0]; }
   };
   MW.Raid = Raid;
 })(typeof window !== 'undefined' ? window.MW : globalThis.MW);

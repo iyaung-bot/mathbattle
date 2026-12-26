@@ -3,12 +3,12 @@
   'use strict';
   var D = MW.D;
   function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 7); }
-  MW.clean = clean; MW.UPCOST = function (lv) { return 40 + lv * 40; }; MW.UPMAX = 5; MW.FIXCOST = 30; MW.RUSH = [.5, .25]; MW.MID = [[.45, 4.5, .55], [1, .9, 1]];   /* 중간보스 [체력, 대신 줄어드는 병사, 공격]: 혼자 하기, 협동 */
-  MW.AID = [.04, .5, .03, .6]; MW.WAVE = [[8, 10.5, 12.5, 12, 15.5], [10, 13, 14, 12, 14.5], 1.25];
+  MW.clean = clean; MW.UPCOST = function (lv) { return 40 + lv * 40; }; MW.UPMAX = 5; MW.FIXCOST = 30; MW.RUSH = [.5, .25];
+  MW.AID = [.04, .5, .03, .6]; MW.WAVE = [[8, 10.5, 12.2, 10, 15], [10, 13, 14, 12, 14.5], 1.25];
   function lane(l) { return l === 0 || l === 1 || l === 2 ? l : 1; }
 
   function Host(cfg, saved) {
-    this.cfg = Object.assign({ mode: 'team', names: ['파랑팀', '빨강팀'], keys: [], cap: 'high', min: 10, map: 'fantasy', stage: 1, pick: 'auto', hpk: 1 }, cfg);
+    this.cfg = Object.assign({ mode: 'team', names: ['파랑팀', '빨강팀'], keys: [], cap: 'high', min: 10, map: 'fantasy', stage: 1, pick: 'auto', hpk: 1, bo: 0, ease: 0 }, cfg);   /* bo = 이 군단의 보스전이 열렸나, ease = 이어서 진 횟수(조금 쉬워진다) */
     this.code = saved ? saved.code : String(Math.floor(100000 + Math.random() * 900000)); this.P = {}; this.status = 'lobby'; this.left = this.cfg.min * 60; this.xp = [0, 0]; this.xpp = [0, 0]; this.ultLeft = [3, 3]; this.toLeft = [2, 2]; this.pause = 0; this.feed = []; this.count = 0; this.fid = 0; this.result = null; this.wave = 0; this.nx = null;
     this.sim = new MW.Sim({}); this.on = function () {}; this.acc = 0; if (saved) this.restore(saved);
   }
@@ -69,10 +69,11 @@
       var l = Object.keys(T).filter(function (u) { return T[u][1] >= 2 && c.some(function (k) { return k.split('#')[0] === u; }); }).sort(function (a, b) { return T[b][1] / (T[b][0] + T[b][1]) - T[a][1] / (T[a][0] + T[a][1]); }).slice(0, 3), k = c.filter(function (k) { return l.indexOf(k.split('#')[0]) >= 0; }); return k.length ? k.slice(0, 24) : c;
     },
     /* 이번 보스전의 중간보스 둘: 약한 군단이 먼저, 지난 판과는 다른 짝으로 */
-    bosses: function () { var M = D.MIDS, l = [], i, j, q; for (i = 0; i < M.length; i++) for (j = i + 1; j < M.length; j++) if (M[i] + M[j] !== this.mq) l.push([M[i], M[j]]); q = l[Math.floor(Math.random() * l.length)]; this.mq = q.join(''); return q.concat('boss'); },
+    /* 군단을 고르는 싸움(혼자 하기·협동전)은 그 군단의 보스 하나와 끝까지 싸운다: 중간보스는 돌격 두 번, 마왕 곰은 세 번 */
+    bosses: function () { if (this.ai()) { var b = D.coopStage(this.cfg.stage).boss.t; return b === 'boss' ? [b, b, b] : [b, b]; } var M = D.MIDS, l = [], i, j, q; for (i = 0; i < M.length; i++) for (j = i + 1; j < M.length; j++) if (M[i] + M[j] !== this.mq) l.push([M[i], M[j]]); q = l[Math.floor(Math.random() * l.length)]; this.mq = q.join(''); return q.concat('boss'); },
     /* 규칙은 src/raid.js */
     raid: function () {
-      if (['lobby', 'end'].indexOf(this.status) < 0 && !(this.status === 'raid' && this.rd.r) || !this.live().length) return false; var k = this.weak();
+      if (['lobby', 'end'].indexOf(this.status) < 0 && !(this.status === 'raid' && this.rd.r) || !this.live().length || this.ai() && !this.cfg.bo) return false; var k = this.weak();
       this.list().forEach(function (p) { p.st = p.lastA = p.g = 0; }); this.feed = []; this.rd = new MW.Raid(this, k, k !== this.cfg.keys); this.status = 'raid'; this.on('status'); return true;
     },
     /* 연속 정답 보너스 친구는 공짜라서 힘이 절반이다 (앞서가는 학생만 너무 유리해지지 않게) */
@@ -84,13 +85,13 @@
       else if (c.mode === 'coop') { var q = n * m * c.hpk, big = c.stage < 4 ? Math.max(1, Math.sqrt(n / 8)) : 1; o = { castle: [Math.round(900 + q * 60), Math.round(q * big * [60, 68, 76, 84, 92][c.stage - 1] + 700)], tower: [Math.round(420 + q * 26), Math.round(q * big * [32, 36, 40, 44, 48][c.stage - 1] + 300)], guard: 1 + Math.min(4, n / 7) }; }
       else { var v = n * m * c.hpk; o = { castle: [Math.round(900 + v * 40), Math.round(900 + v * 40)], tower: [Math.round(300 + v * 10), Math.round(300 + v * 10)], guard: 1 + Math.min(3, n / 6.5), pace: m * 60 }; }
       o.id = (this.sim.id || 1) + 500; o.fid = this.sim.fid; this.sim = new MW.Sim(o); var out = this.out || {}; this.list().concat(Object.keys(out).map(function (k) { return out[k]; })).forEach(function (p) { p.g = 20; p.ok = p.no = p.st = p.best = p.sm = p.lv = p.skn = p.got = p.rv = p.w0 = p.spN = 0; p.spT = undefined; p.cd = {}; p.ln = [0, 0, 0]; p.log = {}; });
-      this.xp = [0, 0]; this.xpp = [0, 0]; this.ultLeft = [3, 3]; this.toLeft = [2, 2]; this.wave = 0; this.nx = null; this.bossN = 0; this.left = m * 60; this.result = null; this.feed = []; this.status = 'count'; this.count = 3.4; this.stage = st; if (this.ai()) this.plan(6); this.on('status');
+      this.xp = [0, 0]; this.xpp = [0, 0]; this.ultLeft = [3, 3]; this.toLeft = [2, 2]; this.wave = 0; this.nx = null; this.left = m * 60; this.result = null; this.feed = []; this.status = 'count'; this.count = 3.4; this.stage = st; if (this.ai()) this.plan(6); this.on('status');
     },
     timeout: function (s) { if (this.status !== 'play' || this.toLeft[s] <= 0) return false; this.toLeft[s]--; this.status = 'pause'; this.pause = 60; this.pauseBy = s; this.on('status'); return true; },
     hold: function () { if (this.status === 'play') { this.status = 'pause'; this.pause = 0; this.pauseBy = -1; } else if (this.status === 'pause') this.status = 'play'; this.on('status'); },
     ultimate: function (s) { if (this.status !== 'play' || this.ultLeft[s] <= 0) return false; this.ultLeft[s]--; this.sim.ult(s); this.log(this.cfg.names[s] + ' 별똥별 궁극기!', s); this.on('ult', s); return true; },
     finish: function () {
-      if (this.status === 'end' || this.status === 'lobby' || this.status === 'raid') return; var a = this.sim.score(0), b = this.sim.score(1), h = this.sim.hp, w = h[1] <= 0 ? 0 : h[0] <= 0 ? 1 : Math.abs(a - b) < .5 ? -1 : a > b ? 0 : 1; this.status = 'end'; this.result = { w: w, p: [Math.round(a), Math.round(b)], ko: h[0] <= 0 || h[1] <= 0 ? 1 : 0 }; this.on('status');
+      if (this.status === 'end' || this.status === 'lobby' || this.status === 'raid') return; var a = this.sim.score(0), b = this.sim.score(1), h = this.sim.hp, w = h[1] <= 0 ? 0 : h[0] <= 0 ? 1 : Math.abs(a - b) < .5 ? -1 : a > b ? 0 : 1; this.status = 'end'; this.result = { w: w, p: [Math.round(a), Math.round(b)], ko: h[0] <= 0 || h[1] <= 0 ? 1 : 0 }; if (this.ai() && w === 0) this.cfg.bo = 1; this.on('status');
     },
     /* 시상: [이름, 편]. 반 대항전은 두 반에 같은 번호가 있어서 편을 꼭 함께 보낸다 */
     tops: function () {
@@ -98,6 +99,8 @@
       if (this.status === 'end') return { a: [top(function (p) { return p.ok; }), top(function (p) { return p.best; }), top(function (p) { return p.sm; }), top(function (p) { return self.sim.dmg[p.id] || 0; })], m: l.reduce(function (a, p) { return a + p.ok; }, 0) };
       if (this.status === 'raid' && this.rd.r) { var R = this.rd; return { h: l.filter(function (p) { return R.score(p.id) > 0; }).sort(function (a, b) { return R.score(b.id) - R.score(a.id); }).slice(0, 3).map(function (p) { return [p.n, p.s]; }) }; } return 0;
     },
+    /* 다음 군단으로: 학생들은 그대로 대기실에 남는다 */
+    next: function (bo, ease) { this.cfg.stage = Math.min(5, this.cfg.stage + 1); this.cfg.bo = bo; this.cfg.ease = ease; this.reset(); },
     reset: function () { this.status = 'lobby'; this.result = null; this.sim = new MW.Sim({ id: this.sim.id, fid: this.sim.fid }); this.nx = null; this.on('status'); },
     tick: function (dt) {
       if (this.status === 'count') { this.count -= dt; if (this.count <= 0) { this.status = 'play'; this.on('status'); } return; }
@@ -116,24 +119,21 @@
       if (this.nx && l === this.nx.l && Math.random() < .5) l = (l + 1 + Math.floor(Math.random() * 2)) % 3;
       var k, L = [], pool, sum, solo = c.mode === 'solo', ramp = 1 + Math.min(1, el / (c.min * 60)) * (solo ? .9 : .7); pool = []; sum = 0; st.waves.forEach(function (x, i) { if (i <= self.wave) for (k = 0; k < x.n; k++) { pool.push(x.t); sum += MW.UNITS[x.t].cost || 60; } });
       /* 군단의 힘은 '별 예산'으로 정한다. 비싼 캐릭터가 나오는 단계는 수가 줄어 단계별 난이도가 고르게 오른다 */
-      var B = MW.UNITS[(st.boss || {}).t], num = (solo ? MW.WAVE[0][c.stage - 1] : MW.WAVE[1][c.stage - 1] * 7.2 * Math.pow(n / 8, MW.WAVE[2])) * ramp * (st.waveInterval / 8000) * pool.length / sum + (this.carry || 0), cnt = num < -1 ? 0 : Math.floor(num); this.carry = num - cnt; if (!cnt && num >= -1) { cnt = 1; this.carry -= 1; }
+      var num = (1 - .05 * (c.ease || 0)) * (solo ? MW.WAVE[0][c.stage - 1] : MW.WAVE[1][c.stage - 1] * 7.2 * Math.pow(n / 8, MW.WAVE[2])) * ramp * (st.waveInterval / 8000) * pool.length / sum + (this.carry || 0), cnt = num < -1 ? 0 : Math.floor(num); this.carry = num - cnt; if (!cnt && num >= -1) { cnt = 1; this.carry -= 1; }
       for (k = 0; k < Math.min(cnt, 40); k++) L.push(pool[Math.floor(Math.random() * pool.length)]);
-      /* 마왕 곰은 시간이 되면, 중간보스는 바깥 탑이 하나 무너지면(늦어도 경기 42% 때) 한 번 나온다. 중간보스가 나온 만큼 뒤에 오는 병사가 줄어 단계의 어려움은 그대로다 */
-      var mid = B && B.id !== 'boss', due = mid ? !this.bossN && (el > c.min * 60 * .42 || this.sim.tw[1].some(function (x) { return x[1] <= 0; })) : B && this.bossN < (solo ? 1 : 2) && el > c.min * 60 * (.3 + .3 * this.bossN);
-      if (due && !this.sim.u.some(function (x) { return x.d.boss; })) { this.bossN++; if (mid) this.carry -= Math.max(solo ? MW.MID[0][1] * B.hp / 800 : 0, Math.min(L.length, 40) * MW.MID[1][1]); L = [B.id].concat(L.slice(0, 2)); }
       this.nx = { l: l, t: wait, u: L };
     },
     waves: function (dt) {
       var c = this.cfg, st = this.stage || D.coopStage(c.stage), n = Math.max(1, this.list(0).length), self = this, el = c.min * 60 - this.left; if (!this.nx) this.plan(4); this.nx.t -= dt; if (this.nx.t > 0) return;
       this.sim.lv[1] = c.mode === 'solo' ? 1 + Math.floor(el / 90) : Math.min(14, 1 + Math.floor(el / (c.min * 60) * 7)); var main = this.nx.l; this.wave++;
-      this.nx.u.forEach(function (t, i) { var u = self.sim.add(1, t, i > 0 && i % 4 === 3 ? (main + 1 + i % 2) % 3 : main, '', '', 0); if (u.d.boss) { var md = MW.MID[c.mode === 'solo' ? 0 : 1]; if (t !== 'boss') u.atk *= md[2]; u.hp = u.mx = Math.round((700 + 600 * Math.min(14, n - 1) * .8) * (t === 'boss' ? 1 : u.d.hp / 1300 * md[0])); self.log(D.josa(u.d.name, '이', '가') + ' ' + MW.LANE[main] + '길에 나타났다!', 1); self.on('boss'); } });
+      this.nx.u.forEach(function (t, i) { var u = self.sim.add(1, t, i > 0 && i % 4 === 3 ? (main + 1 + i % 2) % 3 : main, '', '', 0), z = 1 - .08 * (c.ease || 0); u.hp *= z; u.mx *= z; u.atk *= z; });
       this.plan(st.waveInterval / 1000 * (c.mode === 'solo' ? 1.25 : 1));
     },
     snap: function () { var v = this.sim, x = this.nx, d = this.status === 'raid' ? this.rd : null; return { k: 's', s: this.status, l: Math.ceil(this.status === 'pause' ? this.pause : this.status === 'count' ? this.count : this.left), t: Math.ceil(this.left), c: [v.hp[0], v.max[0], v.hp[1], v.max[1]].map(Math.round), w: v.walls(), ru: v.rush, sh: v.sh, ul: v.ul, fx: v.fx.filter(function (f) { return v.t - f[6] < 2.5; }).map(function (f) { return f.slice(0, 6); }), lv: v.lv, xp: this.xpp.map(function (q) { return +q.toFixed(2); }), sc: [Math.round(v.score(0)), Math.round(v.score(1))], n: [this.live(0).length, this.live(1).length], gd: v.gd.map(Math.ceil), f: this.feed.slice(-3), r: this.result, nx: x && this.ai() ? [x.l, Math.max(0, Math.ceil(x.t)), MW.TY.indexOf(x.u[0] || 'bear'), x.u.length] : 0, u: d ? d.units() : v.pack(), rd: d ? d.pack() : 0 }; },
     info: function () { var c = this.cfg; return { k: 'i', mode: c.mode, names: c.names, keys: c.keys, cap: c.cap, map: c.map, pick: c.pick, stage: c.stage, min: c.min, marks: MW.marksOf ? MW.marksOf(c) : 0, v: MW.VER || 0 }; },
     me: function (p) { var self = this; return { k: 'm', q: p.seq, s: p.s, n: p.n, g: p.g, ok: p.ok, no: p.no, st: p.st, best: p.best, sm: p.sm, lv: p.lv, sk: p.skn || 0, cd: MW.SKO.map(function (k) { return Math.max(0, +(((p.cd || {})[k] || 0) - self.sim.t).toFixed(1)); }), d: Math.round(this.sim.dmg[p.id] || 0), x: +(this.status === 'raid' ? this.rd.boost(p) : this.fair(p.s) * this.boost(p)).toFixed(2), h: this.rd && this.status === 'raid' ? Math.round(this.rd.d[p.id] || 0) : 0, sh: this.rd && this.status === 'raid' ? this.rd.s[p.id] || 0 : 0 }; },
-    save: function () { var v = this.sim; return { v: 3, mq: this.mq, rd: this.status === 'raid' && this.rd && !this.rd.r ? this.rd.save() : null, tb: this.tb, at: Date.now(), code: this.code, cfg: this.cfg, P: this.P, status: this.status, left: this.left, xp: this.xp, ultLeft: this.ultLeft, toLeft: this.toLeft, sim: { max: v.max, hp: v.hp, tm: v.tm, tw: v.tw, guard: v.guard, lv: v.lv, gd: v.gd, gn: v.gn, pace: v.pace, dmg: v.dmg, id: v.id, fid: v.fid, ul: v.ul }, wave: this.wave, bossN: this.bossN, result: this.result, u: v.u.map(function (a) { return [a.s, a.t, a.l, a.o, a.n, a.x, a.hp, a.mx, a.atk, a.k]; }) }; },
-    restore: function (d) { var self = this, v = d.sim; this.tb = d.tb; this.cfg = d.cfg; this.P = d.P; this.left = d.left; this.xp = d.v >= 3 ? d.xp : v.lv.map(function (x) { return x - 1; }); this.ultLeft = d.ultLeft; this.toLeft = d.toLeft; this.result = d.result; this.wave = d.wave || 0; this.bossN = d.bossN || 0; this.stage = D.coopStage(d.cfg.stage); Object.keys(this.P).forEach(function (k) { self.P[k].cd = {}; self.P[k].seen = Date.now(); }); this.sim = new MW.Sim({ castle: v.max, tower: v.tm, guard: v.guard, pace: v.pace, id: v.id + 50, fid: (v.fid || 0) + 50 }); ['hp', 'tw', 'lv', 'dmg', 'ul', 'gd', 'gn'].forEach(function (k) { if (v[k]) self.sim[k] = v[k]; }); d.u.forEach(function (a) { var x = self.sim.add(a[0], a[1], a[2], a[3], a[4], 0); x.x = a[5]; x.hp = a[6]; x.mx = a[7]; x.atk = a[8]; x.k = a[9]; }); this.status = d.status === 'play' || d.status === 'count' ? 'pause' : d.status === 'raid' ? d.rd && d.rd.q && MW.Raid ? 'raid' : 'lobby' : d.status; this.mq = d.mq; if (this.status === 'raid') this.rd = new MW.Raid(this, d.rd.k, d.rd.w, d.rd); if (this.status === 'pause') { this.pause = 0; this.pauseBy = -1; } }
+    save: function () { var v = this.sim; return { v: 3, mq: this.mq, rd: this.status === 'raid' && this.rd && !this.rd.r ? this.rd.save() : null, tb: this.tb, at: Date.now(), code: this.code, cfg: this.cfg, P: this.P, status: this.status, left: this.left, xp: this.xp, ultLeft: this.ultLeft, toLeft: this.toLeft, sim: { max: v.max, hp: v.hp, tm: v.tm, tw: v.tw, guard: v.guard, lv: v.lv, gd: v.gd, gn: v.gn, pace: v.pace, dmg: v.dmg, id: v.id, fid: v.fid, ul: v.ul }, wave: this.wave, result: this.result, u: v.u.map(function (a) { return [a.s, a.t, a.l, a.o, a.n, a.x, a.hp, a.mx, a.atk, a.k]; }) }; },
+    restore: function (d) { var self = this, v = d.sim; this.tb = d.tb; this.cfg = d.cfg; this.P = d.P; this.left = d.left; this.xp = d.v >= 3 ? d.xp : v.lv.map(function (x) { return x - 1; }); this.ultLeft = d.ultLeft; this.toLeft = d.toLeft; this.result = d.result; this.wave = d.wave || 0; this.stage = D.coopStage(d.cfg.stage); Object.keys(this.P).forEach(function (k) { self.P[k].cd = {}; self.P[k].seen = Date.now(); }); this.sim = new MW.Sim({ castle: v.max, tower: v.tm, guard: v.guard, pace: v.pace, id: v.id + 50, fid: (v.fid || 0) + 50 }); ['hp', 'tw', 'lv', 'dmg', 'ul', 'gd', 'gn'].forEach(function (k) { if (v[k]) self.sim[k] = v[k]; }); d.u.forEach(function (a) { var x = self.sim.add(a[0], a[1], a[2], a[3], a[4], 0); x.x = a[5]; x.hp = a[6]; x.mx = a[7]; x.atk = a[8]; x.k = a[9]; }); this.status = d.status === 'play' || d.status === 'count' ? 'pause' : d.status === 'raid' ? d.rd && d.rd.q && MW.Raid ? 'raid' : 'lobby' : d.status; this.mq = d.mq; if (this.status === 'raid') this.rd = new MW.Raid(this, d.rd.k, d.rd.w, d.rd); if (this.status === 'pause') { this.pause = 0; this.pauseBy = -1; } }
   };
   MW.Host = Host;
 })(typeof window !== 'undefined' ? window.MW : globalThis.MW);

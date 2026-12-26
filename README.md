@@ -17,7 +17,8 @@
 | 생각하는 문제·움직이는 문제·특공 문제 | `src/think.js` (`src/recheck.js`가 다시 풀어 봅니다), 움직이는 문제판은 `src/touch.js` |
 | 첫 번째 힌트 | `src/tips.js` |
 | 맞춤 난이도·복수전·틀린 문제만 풀기·배지·기록 / 나의 기록 화면 | `src/learn.js` / `src/book.js` |
-| 보스전 규칙(별 모으기 → 돌격 → 방패 → 마무리, 세 번. 중간보스 둘 다음에 마왕 곰) | `src/raid.js` |
+| 군단을 차례로 열기(전투 → 그 군단의 보스전 → 다음 군단), 이어서 지면 조금 쉬워지기 | `src/stage.js` |
+| 보스전 규칙(별 모으기 → 돌격 → 방패 → 마무리. 별은 별 모으기 때만. 팀전·반 대항전은 중간보스 둘 다음에 마왕 곰, 혼자 하기·협동전은 그 군단의 보스 하나) | `src/raid.js` |
 | 보스 이름·큰 공격·힘 / 모습(색·왕관·크기) | `src/data.js`의 `BOSS` / `src/view.js`의 `BL` |
 | 보스전 10초 방패 문제 | `src/quick.js` |
 | 보스전 전장 그림 | `tools/model/world.py`의 `raid_fantasy`·`raid_snow` |
@@ -35,7 +36,7 @@
     node tests/think.test.cjs 60     # 생각하는·움직이는·특공 문제 검산
     node tests/hint.test.cjs         # 첫 힌트에 정답이 보이지 않는지
     node tests/learn.test.cjs        # 맞춤 난이도, 복수전, 찍기, 기록, 보스전
-    node tests/raid.test.cjs         # 보스전 순서·방패·인원별 균형, 방패 문제 검산
+    node tests/raid.test.cjs         # 보스전 순서·방패·인원별 균형, 군단 열기, 방패 문제 검산
     node tests/bank.test.cjs         # 3~6학년 문제 모두 다시 풀기
     node tests/stars.test.cjs        # 별 계산, 능력치, 스킬
     node tests/units.test.cjs        # 캐릭터 11명이 별값만큼 공평한지

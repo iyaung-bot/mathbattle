@@ -19,7 +19,7 @@ const avg = f => { let a = 0; for (let i = 0; i < 12; i++) a += f(); return Math
 // 5. 기록은 넘치지 않는다
 R.use('많이'); for (let i = 0; i < 200; i++) { const F = new MW.Feed(K('g3_1_01')), p = F.next(); R.answer(p, 0, 0); } ok(`틀린 문제는 60개까지만 (${R.me().w.length})`, R.me().w.length <= 60); R.flush && R.flush(); ok(`저장 크기 ${Math.round(M['mw4-rec'].length / 1024)}KB`, M['mw4-rec'].length < 5e5);
 // 6. 보스전 단원 (규칙은 raid.test.cjs)
-{ const h = new MW.Host({ mode: 'coop', min: 5, stage: 1, keys: ['g3_1_01', 'g3_1_03'] }); for (let i = 0; i < 20; i++) { const p = h.join('player' + i, 'b' + i, 0, 'bear'); if (i % 2) p.log.g3_1_03 = [1, 4]; } assert.ok(h.raid()); ok('많이 틀린 단원으로 나온다', h.rd.k.length === 1 && h.rd.k[0] === 'g3_1_03'); h.rd.end(2); ok('보스전 뒤 새 전투를 열 수 있다', (h.reset(), h.status === 'lobby')); }
+{ const h = new MW.Host({ mode: 'coop', min: 5, stage: 1, bo: 1, keys: ['g3_1_01', 'g3_1_03'] }); for (let i = 0; i < 20; i++) { const p = h.join('player' + i, 'b' + i, 0, 'bear'); if (i % 2) p.log.g3_1_03 = [1, 4]; } assert.ok(h.raid()); ok('많이 틀린 단원으로 나온다', h.rd.k.length === 1 && h.rd.k[0] === 'g3_1_03'); h.rd.end(2); ok('보스전 뒤 새 전투를 열 수 있다', (h.reset(), h.status === 'lobby')); }
 // 7. 특공·복수 표시를 마음대로 붙여도 별을 더 받지 못한다
 { const h = new MW.Host({ mode: 'solo', min: 5, stage: 1, keys: ['g3_1_01'] }), p = h.join('player0', 'a', 0); h.begin(); while (h.status !== 'play') { h.tick(.1); clock += 100; } const cheat = x => { p.g = 0; p.st = 0; clock += 2000; h.event(p, [p.seq + 1, 'a', 1, 'low', 'g3_1_01', 1, x]); return p.g; }; const n0 = cheat(0); ok(`틀린 적이 없으면 복수 별도 없다 (${n0} → ${cheat(1)})`, cheat(1) === n0); }
 // 8. 틀린 문제만 풀기: 모든 단원에서, 틀렸던 문제가 그대로 먼저 나오고, 다 맞히면 목록이 비고, 다른 단원은 섞이지 않는다

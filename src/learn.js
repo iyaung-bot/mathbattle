@@ -8,7 +8,7 @@
     ['s10', '첫 걸음', '문제 10개 맞히기', function (p) { return [p.ok, 10]; }], ['s100', '백 문제', '문제 100개 맞히기', function (p) { return [p.ok, 100]; }], ['s500', '오백 문제', '문제 500개 맞히기', function (p) { return [p.ok, 500]; }],
     ['c10', '10연속', '한 번에 10개 이어 맞히기', function (p) { return [p.bs, 10]; }], ['c20', '20연속', '한 번에 20개 이어 맞히기', function (p) { return [p.bs, 20]; }],
     ['r1', '복수 성공', '틀렸던 문제 다시 맞히기', function (p) { return [p.cq, 1]; }], ['r10', '오답 정복자', '틀렸던 문제 10개 정복', function (p) { return [p.cq, 10]; }], ['r50', '복수왕', '틀렸던 문제 50개 정복', function (p) { return [p.cq, 50]; }],
-    ['b5', '특공대', '특공 문제 5개 맞히기', function (p) { return [p.sp, 5]; }], ['w1', '첫 승리', '전투에서 이기기', function (p) { return [p.win, 1]; }], ['rd', '마왕 사냥꾼', '보스전에서 이기기', function (p) { return [p.rd, 1]; }],
+    ['b5', '특공대', '특공 문제 5개 맞히기', function (p) { return [p.sp, 5]; }], ['w1', '첫 승리', '전투에서 이기기', function (p) { return [p.win, 1]; }], ['rd', '보스 사냥꾼', '보스전에서 이기기', function (p) { return [p.rd, 1]; }],
     ['u1', '단원 달인', '한 단원에서 30문제 넘게 풀고 90% 맞히기', function (p) { var b = 0; Object.keys(p.u).forEach(function (k) { var a = p.u[k], n = a[0] + a[1]; if (n < 30 || a[0] / n >= .9) b = Math.max(b, Math.min(30, n)); }); return [b, 30]; }],
     ['all', '모두 친구', '캐릭터를 모두 한 번씩 출격', function (p) { return [D.SHOP_ORDER.filter(function (k) { return p.hx[k]; }).length, D.SHOP_ORDER.length]; }]
   ];
@@ -22,7 +22,7 @@
     /* 기록 주인 바꾸기 (한 기기를 여럿이 쓸 때) */
     use: function (n) { n = String(n || '').slice(0, 8) || '나'; db().cur = n; this.me(); write(); },
     me: function () { var d = db(), n = this.cur(), P = d.P, k; if (!Object.prototype.hasOwnProperty.call(P, n)) { P[n] = blank(); k = this.names(); while (k.length > MAXP) { var x = k.pop(); if (x !== n) delete P[x]; } } var p = P[n], b = blank(); for (k in b) if (p[k] === undefined) p[k] = b[k]; return p; },
-    remove: function (n) { delete db().P[n]; if (DB.cur === n) DB.cur = this.names()[0] || ''; write(); }, flush: function () { if (tm) write(); },
+    keep: save, remove: function (n) { delete db().P[n]; if (DB.cur === n) DB.cur = this.names()[0] || ''; write(); }, flush: function () { if (tm) write(); },
     /* 답 하나 적기. r: 1 한 번에 맞힘, 2 두 번째에 맞힘, 0 틀림 */
     answer: function (q, r, st) {
       var p = this.me(), u = p.u[q.unit] = p.u[q.unit] || [0, 0], o = q.old, i; p.at = Date.now(); if (r) p.ok++; else p.no++; u[r === 1 ? 0 : 1]++; if (st) p.bs = Math.max(p.bs, st); this.level(q.unit, q.diff, r);
