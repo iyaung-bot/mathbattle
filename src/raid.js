@@ -7,7 +7,7 @@
   var U = MW.UNITS, D = MW.D;
   var C = MW.RAID = {
     ready: 3.4, cheer: 3.2, gather: [30, 22, 22], fight: 11, shield: 12.7, after: 9, last: 13, show: 1.5,   /* 단계마다 걸리는 시간(초). show 는 방패 문제가 나오기 전 알림, 마지막 1.2초는 늦게 온 답을 기다린다 */
-    ref: 74, k: [15, 27, 23.5], one: [0, 15, 33, 59], late: 1.5, esc: .25, keep: .06, base: -.3, swing: 2.6, rage: 1.9, hit: .1, hard: .95, stun: 5, goal: 2, crowd: .61, front: 5.1, camp: -5.4, X0: -18, XW: 30
+    ref: 74, k: [15, 27, 23.5], one: [0, 15, 33, 59], big: [0, 0, 1.28, 1.12], late: 1.5, esc: .25, keep: .06, base: -.3, swing: 2.6, rage: 1.9, hit: .1, hard: .95, stun: 5, goal: 2, crowd: .61, front: 5.1, camp: -5.4, X0: -18, XW: 30
   };
   /* 별값이 같으면 힘도 같다: [공격, 체력]. 방패 친구는 튼튼하고, 멀리서 쏘는 친구는 세게 친다 */
   var RA = { bear: [1, 1.1], squirrel: [1.2, .75], cat: [1.15, .8], dino: [1.05, 1], slime: [.75, 1.7], robot: [.8, 1.6], penguin: [1.15, .8], bunny: [1.2, .75], kid: [1.05, 1], fairy: [.9, .9], chick: [1.1, 1.05] };
@@ -55,8 +55,8 @@
       L.forEach(function (p) { for (var i = 0; i < 6 && p.g >= 10; i++) { var t = 'bear'; D.SHOP_ORDER.forEach(function (k) { if (U[k].cost <= p.g && U[k].cost > U[t].cost) t = k; }); p.g -= U[t].cost; p.sm++; self.add(p, t, U[t].cost); } });
       /* 보스의 힘은 지금 있는 학생 수에 맞춘다. 첫 돌격 때는 우리 반이 문제를 푸는 빠르기도 함께 보아, 어느 학년이든 끝까지 팽팽하게 한다 */
       if (!this.n) { A = this.u.reduce(function (s, a) { return s + a.c; }, 0) / n; this.B = (1 - .08 * ((h.cfg || {}).ease || 0)) * n * C.ref * (C.base + (1 - C.base) * clamp(A / C.ref, .4, 2.6)); } else if (n !== this.n) this.B *= n / this.n;
-      if (this.cont()) { v = this.hp / this.mx; this.mx *= n / was; this.hp = this.mx * v; }
-      else this.mx = this.hp = this.B * (one ? C.one[this.q.length] : C.k[this.no - 1]) * (n < 4 ? this.q.length < 3 ? .72 + .07 * n : .4 + .15 * n : 1) * (this.last() ? 1 + C.esc * this.esc : 1);
+      if (this.cont()) { v = this.hp / this.mx; this.mx *= n * this.big1(n) / (was * this.big1(was)); this.hp = this.mx * v; }
+      else this.mx = this.hp = this.B * (one ? C.one[this.q.length] : C.k[this.no - 1]) * (n < 4 ? this.q.length < 3 ? .72 + .07 * n : .4 + .15 * n : 1) * this.big1(n) * (this.last() ? 1 + C.esc * this.esc : 1);
       this.n = n; this.form(1);
     },
     go: function (ph) {
@@ -116,6 +116,8 @@
       /* 보스는 성문에서 걸어 나온다 */ if (this.r !== 1 && !this.dead) l.unshift([this.bid(), T.indexOf(this.boss().id), 4, px(9.5 + 5.5 * e), Math.round(15 - 230 * e), Math.max(1, Math.round(this.hp / this.mx * 100)), this.b, e > 0 ? 0 : this.stun > 0 ? 3 : 2, this.bg, '', 30, 0]); return l;
     },
     /* [체력%, 남은 초, 결과, 출제 단원, 약한 단원인가, 단계, 남은 시간(0.1초), 몇 번째 돌격, 방패 수, 방패 목표, 큰 공격 번호, 그때 방패%, 병사 수, 어지러움, 보스 종류, 물리쳤나, 놓친 보스가 있나, 돌격 횟수, 지난번 보스와 이어서 싸우나] */
+    /* 큰 반(9명부터 조금씩, 16명부터 다)은 힘을 모으기 쉬워서 보스도 조금 더 튼튼하다 */
+    big1: function (n) { return 1 + (C.big[this.q.length] - 1) * clamp((n - 8) / 8, 0, 1); },
     pack: function () { return [Math.ceil(this.hp / this.mx * 100), Math.max(0, Math.ceil(this.t)), this.r, this.k, this.w ? 1 : 0, this.ph, Math.max(0, +this.t.toFixed(1)), this.no, this.cnt, this.goal, this.big[0], this.big[1], this.u.length, this.stun > 0 ? 1 : 0, MW.TY.indexOf(this.boss().id), this.dead, this.esc > 0 ? 1 : 0, this.rounds(), this.cont() ? 1 : 0]; }
   };
   MW.Raid = Raid;

@@ -4,7 +4,7 @@
   var D = MW.D;
   function clean(s) { return String(s === undefined || s === null ? '' : s).replace(/[<>&"'`\\\u0000-\u001f]/g, '').trim().slice(0, 7); }
   MW.clean = clean; MW.UPCOST = function (lv) { return 40 + lv * 40; }; MW.UPMAX = 5; MW.FIXCOST = 30; MW.RUSH = [.5, .25];
-  MW.AID = [.04, .5, .03, .6]; MW.WAVE = [[8, 10.5, 12.2, 10, 15], [10, 13, 14, 12, 14.5], 1.25];
+  MW.AID = [.04, .5, .03, .6]; /* 큰 반 맞춤: 한 명이 1분에 모으는 별(보통), 따라가는 정도, 가장 약할 때, 가장 셀 때, 단계별 힘 */ MW.FIT = [100, 1.8, .3, 4.5, [1.05, .95, 1.05, .85, .75]]; /* 협동전에서 8명이 넘을 때 상대 성과 탑이 더 튼튼해지는 정도(단계별) */ MW.BIG = [1.7, 1.4, 1.1, .8, .8]; MW.WAVE = [[8, 10.5, 12.2, 10, 15], [10, 13, 14, 12, 14.5], 1.25];
   function lane(l) { return l === 0 || l === 1 || l === 2 ? l : 1; }
 
   function Host(cfg, saved) {
@@ -82,7 +82,7 @@
     begin: function () {
       if (this.status !== 'lobby' && this.status !== 'end' && !(this.status === 'raid' && this.rd.r)) return; var c = this.cfg, a = this.live(0).length, b = this.live(1).length, n = Math.max(1, this.ai() ? a : (a + b) / 2), m = c.min, o, st = D.coopStage(c.stage);
       if (c.mode === 'solo') { var z = c.stage; o = { castle: [1500, [900, 1100, 1300, 1500, 1700][z - 1]], tower: [650, [330, 400, 480, 560, 620][z - 1]], guard: 1 }; }
-      else if (c.mode === 'coop') { var q = n * m * c.hpk, big = c.stage < 4 ? Math.max(1, Math.sqrt(n / 8)) : 1; o = { castle: [Math.round(900 + q * 60), Math.round(q * big * [60, 68, 76, 84, 92][c.stage - 1] + 700)], tower: [Math.round(420 + q * 26), Math.round(q * big * [32, 36, 40, 44, 48][c.stage - 1] + 300)], guard: 1 + Math.min(4, n / 7) }; }
+      else if (c.mode === 'coop') { var q = n * m * c.hpk, big = Math.pow(Math.max(1, n / 8), MW.BIG[c.stage - 1]); o = { castle: [Math.round(900 + q * 60), Math.round(q * big * [60, 68, 76, 84, 92][c.stage - 1] + 700)], tower: [Math.round(420 + q * 26), Math.round(q * big * [32, 36, 40, 44, 48][c.stage - 1] + 300)], guard: 1 + Math.min(4, n / 7) }; }
       else { var v = n * m * c.hpk; o = { castle: [Math.round(900 + v * 40), Math.round(900 + v * 40)], tower: [Math.round(300 + v * 10), Math.round(300 + v * 10)], guard: 1 + Math.min(3, n / 6.5), pace: m * 60 }; }
       o.id = (this.sim.id || 1) + 500; o.fid = this.sim.fid; this.sim = new MW.Sim(o); var out = this.out || {}; this.list().concat(Object.keys(out).map(function (k) { return out[k]; })).forEach(function (p) { p.g = 20; p.ok = p.no = p.st = p.best = p.sm = p.lv = p.skn = p.got = p.rv = p.w0 = p.spN = 0; p.spT = undefined; p.cd = {}; p.ln = [0, 0, 0]; p.log = {}; });
       this.xp = [0, 0]; this.xpp = [0, 0]; this.ultLeft = [3, 3]; this.toLeft = [2, 2]; this.wave = 0; this.nx = null; this.left = m * 60; this.result = null; this.feed = []; this.status = 'count'; this.count = 3.4; this.stage = st; if (this.ai()) this.plan(6); this.on('status');
@@ -112,6 +112,11 @@
       if (this.ai()) this.waves(dt); if (this.sim.hp[0] <= 0 || this.sim.hp[1] <= 0 || this.left <= 0) this.finish();
     },
     /* 컴퓨터 편: 다음에 어느 길로 올지 미리 알려 주고(작전 시간), 우리 탑이 약한 길을 자주 노린다 */
+    /* 큰 반(9명부터 조금씩, 12명부터 다) 협동전: 상대 병사 수가 우리 반이 별을 모으는 빠르기를 따라간다. 잘 푸는 반은 싱겁지 않게, 천천히 푸는 반은 막히지 않게 */
+    fit: function () {
+      var F = MW.FIT, l = this.live(0), n = l.length, w = this.cfg.mode === 'coop' ? Math.max(0, Math.min(1, (n - 8) / 4)) : 0; if (!w) return 1; var el = (this.cfg.min * 60 - this.left) / 60, g = l.reduce(function (a, p) { return a + (p.got || 0); }, 0) / n;
+      return 1 + w * (Math.max(F[2], Math.min(F[3], F[4][this.cfg.stage - 1] * Math.pow((g + F[0] * .5) / (el + .5) / F[0], F[1]))) - 1);
+    },
     plan: function (wait) {
       var c = this.cfg, st = this.stage || D.coopStage(c.stage), el = c.min * 60 - this.left, n = Math.max(1, this.list(0).length), self = this, l = Math.floor(Math.random() * 3);
       if (Math.random() < .35) { var w = [0, 1, 2].map(function (i) { var t = self.sim.tw[0][i]; return t[0] + t[1]; }); l = w.indexOf(Math.min.apply(0, w)); }
@@ -119,7 +124,7 @@
       if (this.nx && l === this.nx.l && Math.random() < .5) l = (l + 1 + Math.floor(Math.random() * 2)) % 3;
       var k, L = [], pool, sum, solo = c.mode === 'solo', ramp = 1 + Math.min(1, el / (c.min * 60)) * (solo ? .9 : .7); pool = []; sum = 0; st.waves.forEach(function (x, i) { if (i <= self.wave) for (k = 0; k < x.n; k++) { pool.push(x.t); sum += MW.UNITS[x.t].cost || 60; } });
       /* 군단의 힘은 '별 예산'으로 정한다. 비싼 캐릭터가 나오는 단계는 수가 줄어 단계별 난이도가 고르게 오른다 */
-      var num = (1 - .05 * (c.ease || 0)) * (solo ? MW.WAVE[0][c.stage - 1] : MW.WAVE[1][c.stage - 1] * 7.2 * Math.pow(n / 8, MW.WAVE[2])) * ramp * (st.waveInterval / 8000) * pool.length / sum + (this.carry || 0), cnt = num < -1 ? 0 : Math.floor(num); this.carry = num - cnt; if (!cnt && num >= -1) { cnt = 1; this.carry -= 1; }
+      var num = (1 - .05 * (c.ease || 0)) * (solo ? MW.WAVE[0][c.stage - 1] : MW.WAVE[1][c.stage - 1] * this.fit() * 7.2 * Math.pow(n / 8, MW.WAVE[2])) * ramp * (st.waveInterval / 8000) * pool.length / sum + (this.carry || 0), cnt = num < -1 ? 0 : Math.floor(num); this.carry = num - cnt; if (!cnt && num >= -1) { cnt = 1; this.carry -= 1; }
       for (k = 0; k < Math.min(cnt, 40); k++) L.push(pool[Math.floor(Math.random() * pool.length)]);
       this.nx = { l: l, t: wait, u: L };
     },
