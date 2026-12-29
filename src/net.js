@@ -65,7 +65,7 @@
     /* 한꺼번에 많이 물어보면 버리지 않고 줄을 세워, 가장 오래 못 받은 학생부터 보낸다 */
     ones: function () {
       var R = this.re, now = Date.now(), self = this, O = this.on1 = (this.on1 || []).filter(function (t) { return now - t < 1000 && t <= now; }), W = Object.keys(R).filter(function (k) { var r = R[k]; return r.oq && !(now - (r.o || 0) < 1200 && now >= r.o); }); if (!W.length) return;
-      W.sort(function (a, b) { return (R[a].o || 0) - (R[b].o || 0); }).forEach(function (k) { var r = R[k], br = r.oq; if (O.length >= Math.max(2, 12 / (br.dv || 1))) return; r.oq = null; r.o = now; O.push(now); var s = self.host.snap(); s.o = 1; br.pub(self.b + '/p/' + k, s); });
+      W.sort(function (a, b) { return (R[a].o || 0) - (R[b].o || 0); }).forEach(function (k) { var r = R[k], br = r.oq; if (O.length >= Math.max(2, 12 / (br.dv || 1))) return; r.oq = null; r.o = now; O.push(now); var s = self.host.snap(); s.o = 1; s.v = br.dv || 1; br.pub(self.b + '/p/' + k, s); });
     },
     replies: function () { this.ones(); var R = this.re, now = Date.now(), self = this; Object.keys(R).forEach(function (k) { if (R[k].w && now - R[k].t >= 250 * Math.min(4, R[k].br.dv || 1)) self.reply(k, R[k].br); }); },
     /* 병사 이름은 새로 나온 2초 동안과 3초에 한 번만 보낸다. 나머지는 0으로 비우고 받는 쪽이 기억한 이름을 쓴다 */
@@ -81,7 +81,7 @@
       h.list().forEach(function (p) { if (slept) { p.seen = now; return; } if (!p.off && now - p.seen > 13000) { p.off = 1; ch = 1; } }); if (ch) h.on('players');
       var T = this.tvs, gone = 0; Object.keys(T).forEach(function (k) { if (slept) T[k].t = now; else if (now - T[k].t > 13000) { delete T[k]; gone = 1; } }); if (gone && this.st) this.st(this.ups());
     },
-    tick: function (dt) { this.check(); this.replies(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, j; if (this.screens() && (j = JSON.stringify([this.boss, this.ros()])) !== this.rj) { var self = this; this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, self.ros(k)); }); } if (i) this.it = 5; var N = this, tk = this.tk = (this.tk || 0) + 1, nw = h.status !== this.stt; this.stt = h.status; if (i) this.ik = (this.ik || 0) + 1; this.L.forEach(function (l) { if (!l.up || !(now - l.use < 20000 || now - l.seen < 6000)) { l.dv = 1; l.zw = 0; return; } var d = N.jam(l), f = i && N.ik % Math.min(4, d) === 0; /* 때가 바뀐 것(시작·끝)은 밀려도 바로 알린다 */ if (nw || !(tk % (live ? d : Math.min(4, d)))) { s = s || N.slim(h.snap()); s.v = d; /* 번호는 모든 중계소가 함께 쓰고(다른 곳이 더 잘 받는지 학생이 안다), 보낸 때는 중계소마다 따로 적는다 */ l.bt = (l.bt || []).concat([[s.b, now]]).slice(-80); l.pub(b + '/h', s); } if (f) l.pub(b + '/h', h.info()); }); },
+    tick: function (dt) { this.check(); this.replies(); this.t -= dt; this.it -= dt; if (this.t > 0) return; var h = this.host, live = h.status === 'play' || h.status === 'count' || h.status === 'raid'; this.t = live ? .25 : 1; var now = Date.now(), s = null, b = this.b, i = this.it <= 0, T = this.tvs, j; if (this.screens() && (j = JSON.stringify([this.boss, this.ros()])) !== this.rj) { var self = this; this.rj = j; Object.keys(T).forEach(function (k) { T[k].br.pub(b + '/p/' + k, self.ros(k)); }); } if (i) this.it = 5; var N = this, tk = this.tk = (this.tk || 0) + 1, nw = h.status !== this.stt; this.stt = h.status; /* 줄여 보낼 때는 스킬 소식을 그만큼 오래 실어서 놓치지 않게 한다 (받는 쪽은 한 번만 그린다) */ h.fw = 2.5 + this.L.reduce(function (a, l) { return Math.max(a, l.dv > 4 ? l.dv / 4 : 0); }, 0); if (i) this.ik = (this.ik || 0) + 1; this.L.forEach(function (l) { if (!l.up || !(now - l.use < 20000 || now - l.seen < 6000)) { l.dv = 1; l.zw = 0; return; } var d = N.jam(l), f = i && N.ik % Math.min(4, d) === 0; /* 때가 바뀐 것(시작·끝)은 밀려도 바로 알린다 */ if (nw || !(tk % (live ? d : Math.min(4, d)))) { s = s || N.slim(h.snap()); s.v = d; /* 번호는 모든 중계소가 함께 쓰고(다른 곳이 더 잘 받는지 학생이 안다), 보낸 때는 중계소마다 따로 적는다 */ l.bt = (l.bt || []).concat([[s.b, now]]).slice(-80); l.pub(b + '/h', s); } if (f) l.pub(b + '/h', h.info()); }); },
     send: function (o) { var b = this.b; this.L.forEach(function (l) { if (l.up && l.seen) l.pub(b + '/h', o); }); },
     close: function () { this.send({ k: 'bye' }); this.L.forEach(function (l) { l.close(); }); }
   };
@@ -149,6 +149,8 @@
     },
     /* 선생님 화면에서 마지막으로 소식이 온 뒤 지난 시간(ms), 그리고 내 인터넷이 살아 있는지 */
     quiet: function () { return this.got ? Date.now() - this.got : 0; },
+    /* 끊긴 것으로 볼까: 5초 넘게 조용할 때. 붐벼서 소식을 줄여 보내는 동안에는 8초까지 기다린다 */
+    cut: function () { return this.quiet() > (this.dv > 4 ? 8000 : 5000); },
     up: function () { return this.ch ? this.ch.up : this.L.some(function (l) { return l.up && l.url !== 'local'; }); },
     close: function () { if (this.ch && this.name) this.ch.pub(this.b + '/c', { k: 'l', p: this.id }); this.dead = true; clearInterval(this.iv); this.stop(); this.L.forEach(function (l) { l.close(); }); }
   };

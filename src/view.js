@@ -114,7 +114,7 @@
     pos: function (l, x, i, o) { if (this.raid) { var a = this.u[i]; o = o || {}; o.x = L.RAID.X0 + x * L.RAID.XW; o.z = a ? a.z : 0; o.y = 0; o.dx = 1; o.dz = 0; return o; } var q = L.at(l, x, o), n = Math.hypot(q.dx, q.dz) || 1, r = ((Math.abs(i) * 7) % 5 - 2) * .62, k = ((Math.abs(i) * 13) % 7 - 3) * .2; q.x += -q.dz / n * r * -1 + q.dx / n * k; q.z += q.dx / n * r * -1 + q.dz / n * k; q.y = L.bridge(q.x); return q; },
     /* 새 상태 받기. v={u,walls,c:[0~1,0~1],sh,ul} */
     apply: function (v) {
-      var self = this, seen = {}, first = this.fresh === undefined; this.fresh = 1;
+      var self = this, seen = {}, first = this.fresh === undefined; this.fresh = 1; this.apT = this.t;
       (v.fx || []).forEach(function (f) { if (f[0] <= (self.fxN || 0)) return; self.fxN = f[0]; if (!first) self.skill(f); });
       if (this.raid) { this.rn = v.u.length - 1; if (v.rd) this.big(v.rd, first); }
       v.u.forEach(function (n) {
@@ -131,6 +131,8 @@
       this.gd = v.gd || [0, 0]; if (v.ul) { if (this.ulN !== null && v.ul[0] !== this.ulN) this.meteor(v.ul[1]); this.ulN = v.ul[0]; }
     },
     /* 누르자마자 먼저 보여 주는 임시 캐릭터 */
+    /* 미리보기 병사는 3.5초 뒤에 사라진다. 붐벼서 새 소식이 아직 안 왔으면 올 때까지(길어도 9초) 남겨 둔다 */
+    faded: function (b) { var e = this.t - b; return e > 3.5 && (this.apT > b + 1 || e > 9); },
     ghost: function (s, t, l) { var i = -(this.gid = (this.gid || 0) + 1); this.u[i] = { i: i, t: t, s: s, l: l, x: s ? .97 : .03, tx: s ? .97 : .03, h: 1, a: 0, age: 0, atk: -1, fl: 0, hit: 0, w: 0, pose: new Float32Array(84), ph: 0, k: 1, ks: 1, m: 0, g: 0, n: '', gh: 1 }; this.gl = (this.gl || []).concat([[i, this.t]]); this.puff(this.pos(l, s ? .97 : .03, i), 6); },
     gone: function (s, t, l) { var self = this; (this.gl || []).some(function (g, j) { var a = self.u[g[0]]; if (a && a.s === s && a.t === t && a.l === l) { delete self.u[g[0]]; self.gl.splice(j, 1); return true; } }); },
     add: function (o) { if (this.S.length < 420) this.S.push(o); },
@@ -193,7 +195,7 @@
     },
     frame: function (dt) {
       if (this.o.tick) this.o.tick(dt); if (this.flat) { this.flatFrame(dt); return; } if (!this.box.clientWidth || this.R.dead()) return; this.frames++; this.t += dt; this.adapt(dt); this.size(); this.camera(dt); var R = this.R, t = this.t, self = this, us = [], i, a, s, l, k, fog = FOG[this.o.theme] || FOG.fantasy, P;
-      for (i in this.u) us.push(this.u[i]); if (this.gl) this.gl = this.gl.filter(function (g) { if (t - g[1] > 3.5) { delete self.u[g[0]]; return false; } return true; });
+      for (i in this.u) us.push(this.u[i]); if (this.gl) this.gl = this.gl.filter(function (g) { if (self.faded(g[1])) { delete self.u[g[0]]; return false; } return true; });
       var F = Math.min(1, dt * 9);
       us.forEach(function (a) {
         a.age += dt; a.fl = Math.max(0, a.fl - dt * 6); a.hit = Math.max(0, a.hit - dt * 5); a.ks = lerp(a.ks, (self.raid && !U[a.t].boss && self.rn > 24 ? self.rn > 50 ? .74 : .84 : 1) * (1 + Math.min(.55, Math.log(Math.max(1, a.k)) * .22)) * (self.tiny ? 1.75 : 1), F); var d = a.tx - a.x, sp = U[a.t].sp; if (a.gh) d = 0; else a.x += d * Math.min(1, dt * 5); if (self.raid) a.z += (a.tz - a.z) * Math.min(1, dt * 5); if (a.m === 0 && !a.gh && !self.raid && t - a.tt < 1.2) { a.x += (a.s ? -1 : 1) * sp * (a.sl & 1 ? .5 : 1) * dt * .75; }
@@ -265,7 +267,7 @@
       g.setTransform(od, 0, 0, od, 0, 0); g.drawImage(this.fbg, 0, 0, w, h); var u = clamp(Math.min(w, h) / 420, .75, 1.7), fort = function (x, y, r, c, v, st) { y -= r * .3; g.fillStyle = v > 0 ? c : '#7b8092'; g.strokeStyle = '#10142a'; g.lineWidth = 2.5 * u; g.lineJoin = 'round'; g.beginPath(); g.moveTo(x - r, y + r); [[-1, -1], [-.5, -1], [-.5, -.6], [-.2, -.6], [-.2, -1], [.2, -1], [.2, -.6], [.5, -.6], [.5, -1], [1, -1], [1, 1]].forEach(function (a) { g.lineTo(x + a[0] * r, y + a[1] * r * st); }); g.closePath(); g.fill(); g.stroke(); g.fillStyle = '#10142a'; g.fillRect(x - r * .25, y + r * .35, r * .5, r * .65); if (v > 0) self.bar(x, y + r + 4 * u, r * 2.1, 5 * u, v, c); };
       if (this.o.mode === 'student' && !rd) { g.strokeStyle = 'rgba(255,225,74,' + (.65 + .25 * Math.sin(t * 4)) + ')'; g.lineWidth = 5 * u; g.lineCap = 'round'; g.beginPath(); for (i = 0; i <= 60; i++) { p = L.at(this.lane, i / 60); g.lineTo(X(p.x), Y(p.z)); } g.stroke(); }
       if (!rd) for (s = 0; s < 2; s++) { p = L.castle(s); fort(clamp(X(p[0]), 24 * u, w - 24 * u), Y(p[1]), 21 * u, C[s], this.c[s], 1.25); for (l = 0; l < 3; l++) for (k = 0; k < 2; k++) { p = L.tower(s, l, k); fort(X(p[0]), Y(p[1]), 10 * u, C[s], this.walls[s][l][k] / 100, 1.2); } }
-      var us = []; Object.keys(this.u).forEach(function (i) { var a = self.u[i], P; if (a.gh && t - (a.b = a.b || t) > 3.5) { delete self.u[i]; return; } a.x += (a.tx - a.x) * Math.min(1, dt * 5); if (rd && a.tz !== undefined) a.z += (a.tz - a.z) * Math.min(1, dt * 5); P = self.pos(a.l, a.x, a.i, a.q = a.q || {}); a.px = P.x; a.py = P.y; a.pz = P.z; us.push(a); }); us.sort(function (a, b) { return !!U[a.t].boss - !!U[b.t].boss || a.pz - b.pz; });
+      var us = []; Object.keys(this.u).forEach(function (i) { var a = self.u[i], P; if (a.gh && self.faded(a.b = a.b || t)) { delete self.u[i]; return; } a.x += (a.tx - a.x) * Math.min(1, dt * 5); if (rd && a.tz !== undefined) a.z += (a.tz - a.z) * Math.min(1, dt * 5); P = self.pos(a.l, a.x, a.i, a.q = a.q || {}); a.px = P.x; a.py = P.y; a.pz = P.z; us.push(a); }); us.sort(function (a, b) { return !!U[a.t].boss - !!U[b.t].boss || a.pz - b.pz; });
       us.forEach(function (a) { var bs = U[a.t].boss, r = (bs ? rd ? 46 : 26 : 14 + Math.min(6, (a.k - 1) * 2)) * u, x = X(a.px), y = Y(a.pz) - (a.m === 0 ? Math.abs(Math.sin(t * 9 + a.ph)) * 3 * u : 0), im = self.face(a.t), me = a.n && a.n === self.o.me && a.s === self.o.side; g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = '#fff'; g.fill(); if (im) { g.clip(); var q = Math.max(r * 2 / im.width, r * 2 / im.height); g.drawImage(im, x - im.width * q / 2, y - im.height * q / 2, im.width * q, im.height * q); } g.restore(); g.beginPath(); g.arc(x, y, r, 0, 7); g.lineWidth = 5 * u; g.strokeStyle = '#10142a'; g.stroke(); g.lineWidth = 3 * u; g.strokeStyle = me ? '#ffe14a' : C[a.s]; g.stroke(); if (!(bs && rd)) self.bar(x, y - r - 7 * u, r * 1.7, 4 * u, a.h, C[a.s]); if (me) self.label(a.n, x, y + r + 7 * u, 13 * u, '#ffe14a'); else if (bs) { g.beginPath(); [[-.55, -.8], [-.7, -1.55], [-.3, -1.2], [0, -1.7], [.3, -1.2], [.7, -1.55], [.55, -.8]].forEach(function (c) { g.lineTo(x + c[0] * r, y + c[1] * r); }); g.closePath(); g.fillStyle = '#ffd23c'; g.fill(); g.lineWidth = 2.5 * u; g.strokeStyle = '#10142a'; g.stroke(); } else if (a.k > 1.4) self.label('x' + Math.round(a.k), x + r, y - r * .6, 11 * u, '#fff'); });
       this.M = this.M.filter(function (m) { m.t += dt; if (m.t > .8) return false; g.globalAlpha = 1 - m.t; g.strokeStyle = m.c; g.lineWidth = 6 * u; g.beginPath(); g.arc(X(m.x), Y(m.z), (10 + m.t * 60) * u, 0, 7); g.stroke(); g.globalAlpha = 1; return true; });
     },

@@ -159,7 +159,7 @@
   /* 이름 옆에 반 마크 */
   function hudMarks(root, o) { MW.marksOf(o).forEach(function (m, s) { var e = $('[data-m' + s + ']', root); if (e) e.innerHTML = MW.mark(m); }); }
   function hud(root, s, names) { [0, 1].forEach(function (k) { $('[data-n' + k + ']', root).textContent = names[k] + ' Lv.' + s.lv[k]; var v = s.sc[k]; $('[data-p' + k + ']', root).textContent = v; $('[data-h' + k + ']', root).style.width = v + '%'; }); var ck = $('.ck', root); ck.textContent = mmss(s.t); var ru = s.s === 'play' || s.s === 'pause' ? s.ru || 1 : 1; ck.classList.toggle('rush', ru > 1); if (ru > (root._ru || 1) && s.s === 'play') { var d = document.createElement('div'); d.className = 'pow long o'; d.innerHTML = (ru > 2 ? '마지막 돌격!' : '돌격 시간!') + '<small>탑과 성이 ' + ru + '배 더 아파요</small>'; ($('.stage', root) || root).appendChild(d); setTimeout(function () { d.remove(); }, 2600); MW.snd.horn(); } root._ru = ru; }
-  function feeder(box, max) { var last = 0; return function (f) { (f || []).forEach(function (x) { if (x[0] <= last) return; last = x[0]; var d = document.createElement('div'); d.className = x[2] ? 's1' : 's0'; d.textContent = x[1]; box.appendChild(d); while (box.children.length > max) box.firstChild.remove(); setTimeout(function () { d.remove(); }, 4500); }); }; }
+  function feeder(box, max) { var last = 0; return function (f) { (f || []).forEach(function (x) { if (x[0] <= last) return; last = x[0]; var d = document.createElement('div'); d.className = x[2] ? 's1' : 's0'; d.textContent = x[1]; box.appendChild(d); while (box.querySelectorAll('.s0,.s1').length > max) box.querySelector('.s0,.s1').remove(); setTimeout(function () { d.remove(); }, 4500); }); }; }
   /* 시상 이름: 반 대항전은 두 반에 같은 번호가 있어서 반 마크와 반 이름을 붙인다 */
   function prize(a, label, c, N, M) { return '<div><b>' + (a ? (c ? '<i class="mkc">' + MW.mark(M[a[1]]) + '</i>' : '') + esc(a[0]) : '–') + '</b>' + (a && c ? '<em class="cls' + (a[1] ? ' r' : '') + '">' + esc(N[a[1]]) + '</em>' : '') + label + '</div>'; }
   function winHTML(r, w, c, N, M) { return (r.w < 0 ? '' : '<i class="mkw">' + MW.mark(M[r.w]) + '</i>') + '<h2 class="o">' + (r.w < 0 ? '무승부!' : esc(N[r.w]) + ' 승리!') + '</h2><p>점수 ' + esc(N[0]) + ' ' + r.p[0] + ' · ' + esc(N[1]) + ' ' + r.p[1] + '</p><div class="aw"><div class="stats">' + ['정답왕', '연속왕', '출격왕', '전투왕'].map(function (t, i) { return prize(w.a[i], t, c, N, M); }).join('') + '</div><p style="font-size:22px">함께 맞힌 문제 ' + w.m + '개</p></div>'; }
@@ -238,8 +238,10 @@
       $$('.lanes button').forEach(function (b, l) { var t = '<i>' + n[l][0] + '</i><i>' + n[l][1] + '</i>'; if (b._t !== t) { b._t = t; $('em', b).innerHTML = t; } b.classList.toggle('hot', s.nx && s.nx[0] === l && s.nx[1] <= 5 || n[l][1] > n[l][0] + 2); });
       var w = $('.warn1', this.root), x = s.nx && s.s === 'play' ? '다음 적: ' + L3[s.nx[0]] + ' 길 ' + (s.nx[1] > 0 ? s.nx[1] + '초' : '') : ''; if (w._t !== x) { w._t = x; w.textContent = x; w.hidden = !x; }
     },
+    /* 중계소가 붐벼서 전장 소식이 2초에 한 번보다 뜸하면 까닭을 작게 알려 준다. 답은 그대로 들어간다 */
+    slow: function (s) { var on = s.v >= 8 && (s.s === 'play' || s.s === 'raid'), b = this.sb; if (!on) { if (b) { b.remove(); this.sb = null; } return; } if (b) return; b = this.sb = document.createElement('div'); b.className = 'busy'; b.setAttribute('role', 'status'); b.textContent = '화면이 조금 느려요. 답은 잘 들어가요!'; $('.toast', this.root).appendChild(b); },
     snap: function (s) {
-      var o = this.status; this.status = s.s; this.last = s; if (s.rd) raidHud(this.root, s.rd); else hud(this.root, s, this.info.names); this.feed(s.f); if (!this.V.dead) toView(this.V, s); if (s.s === 'count' && this.cn !== s.l) { this.cn = s.l; MW.snd.beep(); } state(this.root, s, this.info.names);
+      var o = this.status; this.status = s.s; this.last = s; this.slow(s); if (s.rd) raidHud(this.root, s.rd); else hud(this.root, s, this.info.names); this.feed(s.f); if (!this.V.dead) toView(this.V, s); if (s.s === 'count' && this.cn !== s.l) { this.cn = s.l; MW.snd.beep(); } state(this.root, s, this.info.names);
       if (s.rd) { this.rest(s.rd); this.burst(s.rd); if (s.rd[2] && !this.over) { this.over = 1; this.raidEnd(s.rd); } return; }
       if (s.s === 'play' && o !== 'play') MW.snd.horn(); if (s.s === 'end' && o !== 'end' && s.r) this.end(s.r); if (s.s !== 'end' && this.box) { this.box.remove(); this.box = null; this.V.calm(); }
     },
@@ -305,7 +307,7 @@
     var iv = setInterval(function () {
       if (net && info && net.me && !bye) MW.Seat.beat();
       var lk = wait === 1 && $('#lk'); if (lk) lk.hidden = net.stale() < 3500;
-      var on = net && info && net.me && (bye || net.quiet() > 5000), t = !on ? '' : bye ? '<h2 class="o">방이 닫혔어요</h2><p>선생님이 방을 닫았어요.</p>' : net.up() ? '<h2 class="o">잠깐만요!</h2><p>선생님 화면과 연결이 끊겼어요.<br>다시 이어지면 바로 계속해요.</p>' : '<h2 class="o">인터넷이 끊겼어요</h2><p>와이파이를 확인해 주세요.<br>다시 이어지면 바로 계속해요.</p>';
+      var on = net && info && net.me && (bye || net.cut()), t = !on ? '' : bye ? '<h2 class="o">방이 닫혔어요</h2><p>선생님이 방을 닫았어요.</p>' : net.up() ? '<h2 class="o">잠깐만요!</h2><p>선생님 화면과 연결이 끊겼어요.<br>다시 이어지면 바로 계속해요.</p>' : '<h2 class="o">인터넷이 끊겼어요</h2><p>와이파이를 확인해 주세요.<br>다시 이어지면 바로 계속해요.</p>';
       if (!t) { if (hold) { hold.remove(); hold = null; if (pl) pl.quiz.fit(); } return; }
       if (!hold || !hold.isConnected) { hold = document.createElement('div'); hold.className = 'hold'; hold.setAttribute('role', 'alert'); app.appendChild(hold); hold._t = ''; } if (hold._t !== t) { hold._t = t; hold.innerHTML = '<div class="card">' + t + '<button class="btn n s" style="margin-top:16px"><span>처음으로</span></button></div>'; $('button', hold).onclick = home; }
     }, 400);
