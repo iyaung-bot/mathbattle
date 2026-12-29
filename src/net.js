@@ -51,7 +51,7 @@
       var h = this.host, p, b = this.b, id = String(m && m.p || '').slice(0, 16); if (!/^[a-z0-9]{6,16}$/.test(id)) return; br.seen = Date.now(); if (m.z !== undefined) { br.zs = br.zs || {}; br.zs[id] = [m.z, br.seen]; } if (m.k === 'l') { if (h.P[id] && !h.P[id].off) { h.P[id].off = 1; h.on('players'); } return; } if (h.out && h.out[id]) { br.pub(b + '/p/' + id, { k: 'out' }); return; }
       if (m.k === 'w') { br.pub(b + '/p/' + id, h.info()); if (m.tv) { var nw = !this.tvs[id]; this.tvs[id] = { t: Date.now(), br: br }; this.lead(id); if (id === this.boss) this.bossT = Date.now(); br.pub(b + '/p/' + id, this.ros(id)); if (nw && this.st) this.st(this.ups()); } return; }
       if (m.k === 'o') { this.order(id, m); return; }
-      if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
+      if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); if (p && Array.isArray(m.x) && m.x.length === 3) p.bx = m.x.map(function (v) { return Math.max(0, Math.min(99, v | 0)); }); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
       p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now(); if (p.off) { p.off = 0; h.on('players'); }
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
       this.reply(id, br, m.k === 'j'); if (m.q || m.k === 'j' && h.status !== 'lobby') this.one(id, br);
@@ -97,7 +97,7 @@
     },
     /* 이름이 비어 온 병사(0)는 기억해 둔 이름을 채운다 */
     fill: function (m) { var N = m.s === this.nmS && this.nm || {}, M = {}; this.nmS = m.s; (m.u || []).forEach(function (a) { if (a[9] === 0) a[9] = N[a[0]] || ''; if (a[9]) M[a[0]] = a[9]; }); this.nm = M; },
-    join: function (n, s) { this.name = n; this.side = s; this.jT = Date.now(); if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero }); },
+    join: function (n, s) { this.name = n; this.side = s; this.jT = Date.now(); if (this.ch) this.ch.pub(this.b + '/c', { k: 'j', p: this.id, n: n, s: s, h: this.hero, x: this.why }); },
     ev: function (a) { this.pend.push([++this.seq].concat(a)); if (!this.pT) this.pT = Date.now(); this.flush(); },
     /* 옆 반 큰 화면의 별똥별(u)·작전 시간(t) */
     order: function (a, s) { if (this.ch) this.ch.pub(this.b + '/c', { k: 'o', p: this.id, a: a, s: s }); },

@@ -29,6 +29,7 @@
 | 3D 화면·미니맵(선생님 전장 화면) / 메뉴 | `src/view.js`, `src/gl.js` / `src/ui.js`, `src/style.css` |
 | 전장 모양 | `src/lanes.js` → `node tools/lanes.cjs` → `python3 tools/model/world.py` 뒤에 `lite`(학생용) · `big`(선생님용) · `fantasy` · `snow`(땅 그림) · `shade`(그림자)를 하나씩 붙여 돌립니다. 탑 자리를 옮기면 `world.py`의 `height`도 고칩니다 |
 | 성 1~3단계·무너진 성·탑·다리 | 선생님이 3D 빌드로 만든 모양(`tools/model/castle_src.npz`)을 `tools/model/castle.py`가 두 벌로 빚습니다. 성이 자라는 레벨은 `src/view.js`의 `castleStage` |
+| 학생 자리 지키기(튕겨도 바로 제자리로, 튕긴 까닭 세기, 가벼운 화면) | `src/seat.js` |
 | 깃발 마크 20가지 | `src/mark.js` |
 | 캐릭터·무기 그림 | `characters/`의 그림을 바꾼 뒤 `tools/model/`에서 `python3 cut.py` → `tex.py` → `pack.py` → `cards.py` |
 
@@ -46,6 +47,7 @@
     node tests/marks.test.cjs        # 깃발 마크, 자라는 성, 선생님용 자세한 그림 파일
     node tests/screen.test.cjs       # 옆 반 큰 화면: 이름 보내기, 연결됨 표시, 끊김, 별똥별·작전 시간, 시상
     node tests/room.test.cjs         # 교실 상황: 40명 입장, 같은 이름, 끊김, 내보내기, 성 보호막, 경기 시간
+    node tests/seat.test.cjs         # 학생 자리 지키기: 페이지가 새로 열려도 제자리로, 까닭 세기, 가벼운 화면
     node tests/net.test.cjs          # 느린 중계소: 저절로 옮기기, 끊긴 연결 다시 붙기, 늦게 온 답, 40명 (가짜 중계소)
 
 ## 알아 둘 점

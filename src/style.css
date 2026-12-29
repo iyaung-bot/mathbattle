@@ -165,3 +165,7 @@ input{-webkit-user-select:text;user-select:text}button:focus-visible,input:focus
 .rb1 span i{display:none;font-style:normal}@media(orientation:portrait){.rb1 span i{display:inline}}@media(max-height:560px) and (orientation:landscape){.rb1 span i{display:inline}}
 /* 보스전에서 별 문제를 쉬는 때 */
 .rz{align-items:center;justify-content:center;text-align:center;gap:10px;background:linear-gradient(#2b58d6,#14369c)}.rz img{height:min(34%,170px);min-height:64px;flex:none}.rz .o{font-size:clamp(34px,6vh,60px);line-height:1.1}.rz p{margin:0;font-size:clamp(19px,2.8vh,26px);color:#fff;max-width:15em;word-break:keep-all;text-wrap:balance}.rz .rh{font-size:clamp(17px,2.4vh,22px);color:#cfe0ff;min-height:1.4em}.rz .rh b{color:#ffe14a}
+
+/* 대기방의 내 캐릭터 그림, 학생 현황의 튕긴 까닭 */
+#hs{height:min(260px,36vh);margin:4px 0;display:flex;align-items:center;justify-content:center}#hs img{height:92%;animation:hsb 2.4s ease-in-out infinite}@keyframes hsb{50%{transform:translateY(-3%)}}@media(prefers-reduced-motion:reduce){#hs img{animation:none}}
+.bxn{color:#c22b25;white-space:nowrap}
