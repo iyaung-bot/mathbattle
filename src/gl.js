@@ -43,10 +43,10 @@ var MWGL = (function () {
   function create(canvas, bin, faces, opt) {
     opt = opt || {}; var gl;
     try { gl = canvas.getContext('webgl2', { alpha: !!opt.alpha, antialias: opt.aa !== false, premultipliedAlpha: true, preserveDrawingBuffer: !!opt.keep, powerPreference: 'high-performance' }); } catch (e) { }
-    if (!gl) return null;
+    if (!gl || gl.isContextLost()) return null;
     function prog(v, f) { var P = gl.createProgram();[[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]].forEach(function (x) { var s = gl.createShader(x[0]); gl.shaderSource(s, x[1]); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s)); gl.attachShader(P, s); }); gl.linkProgram(P); return P; }
     function locs(P, names) { var o = {}; names.forEach(function (n) { o[n] = gl.getUniformLocation(P, n); }); return o; }
-    var P1, U1, P2, U2, tex, models = {}, qv, qi, qa, white, dead = false;
+    var P1, U1, P2, U2, tex, models = {}, qv, qi, qa, white, dead = false, off = false;
     function texture(src, mip) {
       var t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
@@ -107,12 +107,16 @@ var MWGL = (function () {
       build = function () { build = null; var l = place['raid_' + themeName]; if (!l) return; world.rprops = merge(meta, base, l); fl1 = flags(l); gl.bindVertexArray(null); }; if (arena) { build(); if (rimg) rtex = gtexOf(rimg); } R.flags = arena ? fl1 : fl0;
       gl.bindVertexArray(null); if (wq && gl.isVertexArray(wq)) return; wq = gl.createVertexArray(); gl.bindVertexArray(wq); var b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-5.4, -33, 5.4, -33, -5.4, 25, 5.4, 25]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     }
-    init();
-    canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); dead = true; });
-    canvas.addEventListener('webglcontextrestored', function () { models = {}; init(); junk = []; P3 = wq = null; if (worldBin) initWorld(); dead = false; if (R.onrestore) R.onrestore(); });
+    try { init(); } catch (e) { console.warn(e); return null; }
+    canvas.addEventListener('webglcontextlost', function (e) { dead = true; if (off) return; e.preventDefault(); if (R.onlost) R.onlost(); });
+    canvas.addEventListener('webglcontextrestored', function () { if (off) return; models = {}; init(); junk = []; P3 = wq = null; if (worldBin) initWorld(); dead = false; if (R.onrestore) R.onrestore(); });
     var VP = new Float32Array(16), aspect = 1, V = [0, .7, .7], H = 1;
     var R = {
-      gl: gl, texture: texture, dead: function () { return dead; },
+      gl: gl, texture: texture, dead: function () { return dead || gl.isContextLost(); },
+      /* 방금 그린 화면이 한 가지 색뿐인가 (땅도 캐릭터도 안 그려졌다) */
+      blank: function () { var p = new Uint8Array(4), a = null, i, w = gl.drawingBufferWidth, h = gl.drawingBufferHeight; for (i = 0; i < 12; i++) { gl.readPixels(Math.floor(w * (.12 + .25 * (i % 4))), Math.floor(h * (.2 + .27 * Math.floor(i / 4))), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); if (!a) a = [p[0], p[1], p[2]]; else if (Math.abs(p[0] - a[0]) + Math.abs(p[1] - a[1]) + Math.abs(p[2] - a[2]) > 6) return false; } return true; },
+      /* 다 쓴 화면: 그림 기억을 바로 돌려준다 (아이패드는 기억이 모자라면 3D 화면을 꺼 버린다) */
+      close: function () { off = dead = true; var x = gl.getExtension('WEBGL_lose_context'); if (x) x.loseContext(); canvas.width = canvas.height = 1; },
       /* 싸움터 카메라: 기준점들이 화면 안쪽(여백 뺀 네모)에 꼭 맞게 들어오도록 거리와 위치를 맞춘다 */
       fit: function (w, h, ins, pitchDeg, pts, zoom) {
         var p = pitchDeg * Math.PI / 180, fov = 24 * Math.PI / 180, asp = w / h, d = 50, f = 1 / Math.tan(fov / 2), s = Math.sin(p), c = Math.cos(p), k, i, L = -1 + 2 * ins[3] / w, Rr = 1 - 2 * ins[1] / w, B = -1 + 2 * ins[2] / h, T = 1 - 2 * ins[0] / h, b;

@@ -15,7 +15,7 @@
       ws.onopen = function () { ws.send(pack(0x10, str('MQTT').concat([4, 2, 0, 50], str('mw3' + Math.random().toString(36).slice(2, 14))))); };
       ws.onmessage = function (e) { self.mute = 0;
         var a = new Uint8Array(e.data), b = new Uint8Array(buf.length + a.length); b.set(buf); b.set(a, buf.length); buf = b;
-        while (buf.length > 1) { var n = 0, m = 1, i = 1, c; do { if (i >= buf.length) return; c = buf[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); if (buf.length < i + n) return; self.packet(buf[0], buf.subarray(i, i + n)); buf = buf.slice(i + n); }
+        while (buf.length > 1) { var n = 0, m = 1, i = 1, c; do { if (i >= buf.length) return; c = buf[i++]; n += (c & 127) * m; m *= 128; } while (c & 128); if (buf.length < i + n) return; var h0 = buf[0], body = buf.slice(i, i + n); buf = buf.slice(i + n); /* 먼저 덜어 내고 처리한다: 처리하다 오류가 나도 같은 소식을 되풀이하지 않고 다음 소식으로 넘어간다 */ try { self.packet(h0, body); } catch (x) { console.warn(x); } }
       };
       ws.onclose = ws.onerror = function () { clearTimeout(kill); clearInterval(self.ping); var was = self.up; self.up = false; if (was) self.onUp(self); if (ws !== self.ws || self.dead) return; self.ws = null; self.back = Math.min(self.ok ? 5000 : 20000, self.back * 1.7);   /* 한 번이라도 되던 곳은 5초 안에 다시 붙는다 */ setTimeout(function () { self.open(); }, self.back); };
     },
@@ -54,10 +54,12 @@
       if (m.k === 'j') { p = h.join(id, m.n, m.s, m.h); br.pub(b + '/p/' + id, p ? h.info() : { k: 'full' }); }
       p = h.P[id]; if (!p) { if (m.k !== 'j') br.pub(b + '/p/' + id, { k: 'who' }); return; } p.seen = Date.now(); if (p.off) { p.off = 0; h.on('players'); }
       if (m.k === 'e' && Array.isArray(m.e)) m.e.slice(0, 30).forEach(function (e) { h.event(p, e); });
-      this.reply(id, br, m.k === 'j');
+      this.reply(id, br, m.k === 'j'); if (m.q || m.k === 'j' && h.status !== 'lobby') this.one(id, br);
     },
     /* 학생에게 보내는 답은 1초에 네 번까지만. 그 사이에 온 것은 모아서 한 번에 답한다 (느린 중계소가 더 밀리지 않게) */
     reply: function (id, br, now1) { var r = this.re[id] = this.re[id] || { t: 0 }, now = Date.now(); r.br = br; if (now1 || now - r.t >= 250 || now < r.t) { r.t = now; r.w = 0; var p = this.host.P[id]; if (p) br.pub(this.b + '/p/' + id, this.host.me(p)); } else r.w = 1; },
+    /* 한 학생에게만 지금 전장을 보낸다: 막 들어왔거나, 모두에게 보내는 소식을 못 받고 있다고 할 때. 한 학생에게 1.2초에 한 번, 모두 합쳐 1초에 12번까지 */
+    one: function (id, br) { var r = this.re[id] = this.re[id] || { t: 0 }, now = Date.now(), O = this.on1 = (this.on1 || []).filter(function (t) { return now - t < 1000 && t <= now; }); if (now - (r.o || 0) < 1200 && now >= r.o || O.length >= 12) return; r.o = now; O.push(now); var s = this.host.snap(); s.o = 1; br.pub(this.b + '/p/' + id, s); },
     replies: function () { var R = this.re, now = Date.now(), self = this; Object.keys(R).forEach(function (k) { if (R[k].w && now - R[k].t >= 250) self.reply(k, R[k].br); }); },
     /* 병사 이름은 새로 나온 2초 동안과 3초에 한 번만 보낸다. 나머지는 0으로 비우고 받는 쪽이 기억한 이름을 쓴다 */
     slim: function (s) {
@@ -86,10 +88,10 @@
   MW.ClientNet.prototype = {
     connect: function () { var self = this, id = this.id, b = this.b; if (this.L) this.L.forEach(function (l) { l.close(); }); this.stop(); this.ch = null; this.t0 = Date.now(); this.L = all([b + '/h', b + '/p/' + id], function (m, br) { self.msg(m, br); }, function (br) { if (br.up && !self.ch) br.pub(b + '/c', { k: 'w', p: id, tv: self.tv }); }); },
     /* 이 중계소를 쓰기로 한다 */
-    take: function (br) { var now = Date.now(); this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); this.L = [br]; this.stop(); this.chT = this.mT = now; this.win = []; this.rto = 0; this.sick = 0; this.next = now + 6000 + Math.random() * 6000; if (this.name) this.join(this.name, this.side); },
+    take: function (br) { var now = Date.now(); this.ch = br; this.L.forEach(function (l) { if (l !== br) l.close(); }); this.L = [br]; this.stop(); this.chT = this.mT = this.bT = now; this.win = []; this.rto = 0; this.sick = 0; this.next = now + 6000 + Math.random() * 6000; if (this.name) this.join(this.name, this.side); },
     msg: function (m, br) {
       if (this.dead || !m) return; var now = Date.now(), pr = this.pr; if (!this.ch) { if (m.k !== 'i' && m.k !== 's') return; this.take(br); } if (br !== this.ch) { if (pr) this.trial(m, br); return; } if (now - this.last > 3000) { this.sT = 0; if (this.pT) this.pT = now; } /* 끊겼다 돌아온 시간은 '답이 늦음'으로 치지 않는다 */ this.last = this.got = now;
-      if (m.k === 's') { this.fill(m); if (m.b) { this.win.push([now, m.b]); while (this.win.length && now - this.win[0][0] > 6000) this.win.shift(); } }
+      if (m.k === 's') { this.fill(m); this.snT = now; if (!m.o) this.bT = now; if (m.b) { this.win.push([now, m.b]); while (this.win.length && now - this.win[0][0] > 6000) this.win.shift(); } }
       if (m.k === 'm') { this.mT = now; var q = m.q, s0 = this.sT; this.pend = this.pend.filter(function (e) { return e[0] > q; }); if (this.pend.length && this.pend[0][0] !== q + 1) this.pend.forEach(function (e, i) { e[0] = q + 1 + i; }); if (s0 && q >= this.sQ) { this.rtt = this.rtt * .7 + Math.min(8000, now - s0) * .3; this.sT = 0; this.rto = 0; } if (!this.pend.length) this.pT = 0; else if (q > (this.q0 || 0)) this.pT = now; this.q0 = q; m.at = now; this.seq = this.pend.length ? this.pend[this.pend.length - 1][0] : q; this.me = m; }
       if (m.k === 'who' && this.name) { this.mT = now; this.seq = 0; this.join(this.name, this.side); return; } this.cb(m);
     },
@@ -102,7 +104,7 @@
     flush: function () { if (this.ch && this.pend.length) { var now = Date.now(), l = this.pend.slice(0, 20); this.fT = now; if (!this.sT) { this.sT = now; this.sQ = l[l.length - 1][0]; } this.ch.pub(this.b + '/c', { k: 'e', p: this.id, e: l, z: this.late() }); } },
     /* 지금 중계소가 괜찮은지. 0 좋음, 1 밀림(소식이 반 넘게 빠지거나 답이 늦음), 2 멈춤(답이나 소식이 아예 안 옴) */
     ill: function (now) {
-      var W = this.win, n = W.length, wait = this.name && this.pT ? now - this.pT : 0; if (!this.ch.up && now - this.last > 1000 || now - this.last > 3000 || wait > 4500 || this.name && now - this.mT > (this.me ? 10000 : 4000)) return 2;
+      var W = this.win, n = W.length, wait = this.name && this.pT ? now - this.pT : 0; if (!this.ch.up && now - this.last > 1000 || now - this.last > 3000 || wait > 4500 || this.name && now - this.mT > (this.me ? 10000 : 4000)) return 2; if ((this.me && this.name || this.tv) && now - this.bT > 6000) return 2;   /* 답장은 오는데 전장 소식만 안 온다 */
       if (wait > 2500 || this.rtt > 2500) return 1; if (n > 1) { var r = W[n - 1][1] - W[0][1]; if (r >= 10 && (n - 1) / r < .5) return 1; } return 0;
     },
     /* 선생님 화면에 알리는 '밀려요': 옮길 만큼 나쁘지 않아도 답이 1.2초 넘게 걸리면 알린다 */
@@ -117,6 +119,11 @@
       if (!br.ans || br.ans > 2500) return; var ill = this.ill(now); if (ill < 2) { /* 밀리기만 하는 때에는 2초쯤 견주어 보고 나을 때만 옮긴다 */ if (!br.b0 || now - br.b0[0] < 1800) return; var t0 = br.b0[0], mine = this.win.filter(function (w) { return w[0] >= t0; }).length; if (this.rtt < 2500 && br.b0[2] < mine * 1.4 + 1) return; }
       this.bad[this.ch.url] = now; this.pr.L = this.pr.L.filter(function (l) { return l !== br; }); this.rtt = Math.min(2000, br.ans); this.sT = 0; if (this.pT) this.pT = now; this.last = this.got = now; var old = this.ch; this.L = [old]; this.take(br); this.flush(); if (!this.pend.length && !this.name) this.ch.pub(this.b + '/c', { k: 'w', p: this.id, tv: this.tv }); this.moved = (this.moved || 0) + 1;
     },
+    /* 전장 소식이 끊긴 지 얼마나 됐나 (ms). 한 번도 못 받았으면 들어온 때부터 */
+    stale: function () { return this.me ? Date.now() - Math.max(this.snT || 0, this.jT || 0) : 0; },
+    ask: function () { this.askT = Date.now(); if (this.ch) this.ch.pub(this.b + '/c', { k: 'b', p: this.id, q: 1, z: this.late() }); },
+    /* '다시 확인' 단추: 바로 물어보고, 2초 안에 답이 없으면 처음부터 다시 연결한다 */
+    again: function () { var self = this, t = Date.now(); this.ask(); setTimeout(function () { if (!self.dead && !(self.snT >= t)) self.connect(); }, 2000); },
     stop: function () { if (this.pr) { this.pr.L.forEach(function (l) { l.close(); }); this.pr = null; } },
     beat: function () {
       var now = Date.now(), c = this.b + '/c', b, id = this.id, tv = this.tv; this.n = (this.n || 0) + 1;
@@ -125,6 +132,7 @@
         /* 답이 없으면 다시 보낸다. 늦는 만큼 기다렸다 보내고, 보낼 때마다 더 기다린다 (최대 4초) */
         if (this.pend.length) { if (!this.rto) this.rto = Math.max(700, Math.min(3000, this.rtt * 2.2)); if (now - this.fT >= this.rto) { this.rto = Math.min(4000, this.rto * 1.7); this.flush(); } }
         else if (this.n % 14 === 0) this.ch.pub(c, { k: this.name ? 'b' : 'w', p: id, tv: tv, z: this.late() });
+        if (this.name && this.stale() > 2500 && now - (this.askT || 0) > 1500) this.ask();
         if (this.name && !this.me && now - this.jT > 2000) this.join(this.name, this.side);
         if (this.ch.url === 'local') return; var ill = this.ill(now); this.sick = ill; if (this.pr) { if (now - this.pr.t > 12000 || !ill) { this.stop(); this.next = now + 5000 + Math.random() * 5000; } return; }
         if (!ill) { this.go = 0; return; } if (!this.go || ill > 1 && this.go > now + 1200) this.go = now + Math.random() * (ill > 1 ? 1200 : 5000); if (now >= this.go && (now >= this.next || ill > 1 && now >= this.chT + 4000)) { this.go = 0; this.seek(now); }
